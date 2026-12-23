@@ -170,15 +170,15 @@ function lightData(rows,tier) {
 
 const nextPaint=()=>new Promise(ok=>requestAnimationFrame(ok));
 class Renderer{
- constructor(element,quality){
+ constructor(element,quality,compact){
   this.canvas=element;
   let gl=element.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',depth:false,stencil:false,preserveDrawingBuffer:false,desynchronized:false});
   if(!gl)throw Error('ต้องใช้ WebGL 2 โปรดเปิดการเร่งด้วยฮาร์ดแวร์ แล้วเปิดหน้านี้อีกครั้ง');
   this.gl=gl;
   this.tier=quality;
   this.maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  this.compact=quality===0;
-  this.budget=quality===0?.60:1;
+  this.compact=compact;
+  this.budget=1;
   this.exposure=.88;this.torch=false;
   this.toResize=[];this.items=[];
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
@@ -319,7 +319,7 @@ class Renderer{
  }
  async shadows(stage){
   let g=this.gl,p=this.sunpass;
-  this.atlasSize=Math.min(this.maxTex,this.compact?2048:4096);
+  this.atlasSize=Math.min(this.maxTex,this.tier===0?2048:4096);
   const n=this.atlasSize;
   this.atlas=this.tex(n,n,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null,true);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE);
@@ -660,8 +660,9 @@ class Explorer{
   events(this.canvas,'webglcontextrestored',()=>location.reload());
  }
  async boot(){
-  this.r=new Renderer(this.canvas,this.touch||navigator.hardwareConcurrency<=4?0:1);
-  if(!this.touch)this.r.budget=1;
+  const quality=$('quality');
+  quality.value=quality.querySelector('option[selected]').value;
+  this.r=new Renderer(this.canvas,Number(quality.value),this.touch||navigator.hardwareConcurrency<=4);
   this.r.exposure=.84;
   progress(4,'กำลังโหลดโถงกลาง');
   const data=await readHall();
