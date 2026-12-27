@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1018">
 <meta name="description" content="เดินสำรวจแบบจำลอง Biolab 5 ใต้เมือง Lighthalzen เลือกมุมมองบุคคลที่หนึ่ง มุมสูง หรือกล้องอิสระได้ในเว็บ">
-<title>Biolab 5 · Tomb of Honor · ระยะที่ 2</title>
+<title>Biolab 5 · Tomb of Honor · ระยะที่ 3</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='8' fill='%230c1018'/%3E%3Cpath d='M22 3L36 22 22 41 8 22Z M22 12L27 22 22 32 17 22Z' fill='none' stroke='%23dbbb85' stroke-width='2'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -74,6 +74,12 @@ body[data-mode=play] .round{background:#090e17bf}
 .strip button{height:40px;padding:0 13px;border-radius:3px;min-width:42px;line-height:1;font-size:14px}
 .strip button+button{border-left:1px solid #d9bc881f}
 .strip .i{width:19px}
+#audio.pending{position:relative;color:#efe1c1;border-color:#c9ae77ab}
+#audio.pending:after{content:"แตะเพื่อเปิดเสียง";position:absolute;top:calc(100% + 9px);right:-16px;width:max-content;line-height:1.5;font-size:13px;padding:6px 11px;color:#efdcb6;border:1px solid #c9ae7773;background:#0a1017e6;border-radius:5px}
+#lookDown{color:#98eadc}
+#lookDown[aria-pressed=true]{background:#256b633d}
+@media(max-width:420px){.strip:has(#lookDown:not([hidden])) #modeText{display:none}}
+@media(max-width:340px){.strip:has(#lookDown:not([hidden])) button{min-width:36px;padding:0 7px}}
 #hint,#notice,#readout,#inspect{position:absolute;background:#090f18df;border:1px solid var(--line);border-radius:4px;padding:10px 17px;font:14px/1.5 var(--font);text-shadow:0 2px 3px #05070d;transition:opacity .24s}
 #hint,#readout{left:max(23px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));color:#ddd7cd}
 #hint:empty,#notice:empty{display:none}
@@ -234,7 +240,7 @@ input[type=checkbox]{width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #reticle.iso{width:14px;height:14px;transform:translate(-50%,-50%) rotate(45deg);border-radius:0;border:2px solid #acfff0;background:#13232666;box-shadow:0 0 0 2px #080d124f,0 0 13px #a4fbe580}
 </style>
-<script src="view.js?v=37951e8f6f95" defer></script>
+<script src="view.js?v=e2a4e9f04f23" defer></script>
 </head>
 <body data-mode="cover">
 <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -258,6 +264,7 @@ input[type=checkbox]{width:18px;height:18px}
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
   <symbol id="walk" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 21 4-8 3-6 3 5 4 1M5 12l3-4 5-1m-3 6 5 3v5"/></symbol>
+  <symbol id="dip" viewBox="0 0 24 24"><path d="M12 2C10 5 7.5 7.8 7.5 10a4.5 4.5 0 0 0 9 0C16.5 7.8 14 5 12 2Z"/><path d="M5.3 14C3.1 14.8 2 15.8 2 17c0 2.4 4.5 4 10 4s10-1.6 10-4c0-1.2-1.1-2.2-3.3-3M6.8 16.5c2.2 1.6 8.2 1.6 10.4 0"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><path d="M12 22C10 19 4 13 4 9a8 8 0 1 1 16 0c0 4-6 10-8 13Z"/><circle cx="12" cy="9" r="3"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></symbol>
  </defs>
@@ -267,7 +274,7 @@ input[type=checkbox]{width:18px;height:18px}
  <div id="cover">
   <div class="cover-brand"><svg viewBox="0 0 52 64"><use href="#mark"/></svg><div>BIOLAB <b>5</b><small>LIGHTHALZEN</small></div></div>
   <section class="title">
-   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> PHASE 02</p>
+   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> PHASE 03</p>
    <h1 lang="en">Tomb <span>of</span><br>Honor</h1>
    <p class="lead">สำรวจห้องทดลองร้างใต้เมือง Lighthalzen</p>
    <div id="loading" aria-live="polite"><div><span id="loadTitle">กำลังเปิดแผนที่</span><span id="percent">0%</span></div><div class="bar"><div id="loadBar"></div></div></div>
@@ -297,6 +304,7 @@ input[type=checkbox]{width:18px;height:18px}
    <div id="reticle"></div>
    <div class="strip">
     <button id="camMode" title="เปลี่ยนมุมมอง (C)"><svg class="i"><use href="#cam"/></svg><span id="modeText"></span></button>
+    <button id="lookDown" hidden title="มองผิวน้ำ (G)" aria-pressed="false" aria-label="ก้มดูคลื่นน้ำ"><svg class="i"><use href="#dip"/></svg></button>
     <button id="torch" title="ไฟฉาย (L)" aria-pressed="false" aria-label="ไฟฉาย"><svg class="i"><use href="#light"/></svg></button>
     <button id="mapToggle" title="แผนที่ (Tab)" aria-label="แผนที่"><svg class="i"><use href="#atlas"/></svg></button>
     <button class="rosterBtn" hidden title="สมุดบันทึก (B)" aria-label="สมุดบันทึก"><svg class="i"><use href="#book"/></svg></button>
@@ -319,23 +327,26 @@ input[type=checkbox]{width:18px;height:18px}
   <div id="manual">
    <div class="keys">
     <div><kbd>W A S D</kbd>เดิน <span>Shift เร็วขึ้น · Z ช้าลง</span></div>
-    <div><kbd>เมาส์</kbd>มองรอบตัว <span>หรือลากภาพ</span></div>
+    <div><kbd>← ↑ ↓ →</kbd>มองรอบตัว <span>หรือลากภาพ</span></div>
     <div><kbd>C</kbd>สลับมุมมอง <span>ล้อเมาส์ซูมมุมสูง</span></div>
     <div><kbd>F</kbd>บิน / ลงพื้น <span>E ขึ้น · Q ลง</span></div>
     <div><kbd>Tab</kbd>แผนที่ <span>1–0 ย้ายจุด · M แผนที่ย่อ</span></div>
     <div><kbd>L</kbd>ไฟฉาย <span>H ซ่อนแถบข้อมูล</span></div>
+    <div><kbd>G</kbd>ก้มดูคลื่นน้ำ <span>กดซ้ำเพื่อเงยหน้า</span></div>
+    <div><kbd>T</kbd>เปิดหรือปิดเสียง <span>จดจำในเบราว์เซอร์นี้</span></div>
     <div id="bookKey" hidden><kbd>B</kbd>สมุดบันทึก <span>กด R เมื่อตัวละครอยู่ใกล้</span></div>
     <div><kbd>Esc</kbd>พัก <span>Home กลับสะพานใต้</span></div>
    </div>
    <p class="touchHelp">ลากวงกลมด้านซ้ายเพื่อเดิน ลากภาพด้านขวาเพื่อมองรอบตัว แตะกล้องเพื่อสลับมุมมอง</p>
    <div class="options">
-    <label>คุณภาพภาพ<select id="quality"><option value="auto">อัตโนมัติ</option><option value="0">ประหยัด</option><option value="1">สมดุล</option><option value="2" selected>ละเอียด</option></select></label>
+    <label>เสียงฝีเท้าและบรรยากาศ<input id="soundOn" type="checkbox" checked></label>
+        <label>คุณภาพภาพ<select id="quality"><option value="auto">อัตโนมัติ</option><option value="0">ประหยัด</option><option value="1">สมดุล</option><option value="2" selected>ละเอียด</option></select></label>
     <label>ความสว่าง<input id="brightness" type="range" min="50" max="165" value="100" aria-label="ความสว่าง"></label>
     <label>ความไวเมาส์<input id="sensitivity" type="range" min="40" max="240" value="100" aria-label="ความไวเมาส์"></label>
-    <label class="desktopOnly">ล็อกเมาส์<input type="checkbox" id="mouseLock" checked></label>
+    <label class="desktopOnly">ล็อกเมาส์เมื่อคลิกฉาก<input type="checkbox" id="mouseLock" autocomplete="off"></label>
     <label>แสดง FPS<input type="checkbox" id="showPerf"></label>
    </div>
-   <p class="note">แบบจำลองระยะที่ 2 · จุดเดินและระดับพื้นตรงกับรุ่น Unreal Engine<br>เลือกพื้นบนแผนที่เพื่อย้ายไปตรวจจุดอื่น</p>
+   <p class="note">แบบจำลองระยะที่ 3 · จุดเดินและระดับพื้นตรงกับรุ่น Unreal Engine<br>กด 6 ไปที่ร่องน้ำเหนือ แล้วกด G และเดินเพื่อดูระลอกน้ำ</p>
   </div>
   <footer><button class="secondary" id="toMap"><svg class="i"><use href="#atlas"/></svg> แผนที่</button><button id="resume" class="primary">กลับไปสำรวจ</button></footer>
  </section>

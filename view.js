@@ -1,4 +1,4 @@
-/* Biolab 5 — Phase 2 viewer. Positions in metres: X north, Y east, Z up. */
+/* Biolab 5 — Phase 3 survey. Positions in metres: X north, Y east, Z up. */
 'use strict';
 (() => {
 const $ = id => document.getElementById(id);
@@ -73,7 +73,7 @@ async function readHall(){
    bytes=new Uint8Array(data.length);
    for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
  }else{
-   const result=await fetch('./hall.b5z?v=42f6336291c7',{credentials:'omit'});
+   const result=await fetch('./hall.b5z?v='+BUILD.sha.slice(0,12),{credentials:'omit'});
    if(!result.ok)throw Error('โหลดข้อมูลโถงไม่สำเร็จ');
    bytes=await result.arrayBuffer();
  }
@@ -89,7 +89,12 @@ async function readHall(){
  }
  if(views.some(v=>field[Math.floor(v[0]*4)*1120+Math.floor(v[1]*4)]<=-800))throw Error('จุดสำรวจอยู่นอกทางเดิน');
  const packed=new Uint8Array(buffer,4+size,manifest.grid);
- return {manifest,field,packed};
+ const wet=packed.slice(manifest.wetOffset,manifest.wetOffset+1120**2);
+ if(wet.length!==1120**2||manifest.wetSHA!==BUILD.wetSHA||manifest.wade.length!==4)throw Error('ไม่พบข้อมูลระดับน้ำ');
+ const clips=manifest.wade.map(c=>({rate:c.rate,pcm:new Int16Array(packed.slice(c.start,c.start+c.frames*2).buffer)}));
+ const radius=manifest.occlusion;
+ const shadows=packed.subarray(radius.start,radius.start+radius.w*radius.h);
+ return {manifest,field,packed,wet,clips,shadows};
 }
 function unpack(b,chunk){
  const t=chunk.t,v=chunk.v,n=chunk.f*3;
@@ -119,12 +124,12 @@ function surfaceData(list){
   else if(glow>0)mode=6;
   table.push(...lo,mode,...hi,mt,m.rough,glow,wear,[27,28,29,30,31,32,33,35,37,38].includes(i)?1:0)
  }
- table.push(.035,.048,.012,7,.245,.242,.064,0,.115,0,0,0);
+ table.push(.014,.024,.017,7,.117,.154,.052,0,.106,0,0,0);
  return new Float32Array(table)
 }
 
-const BUILD={"sha":"42f6336291c71349f49f6265b25570ce553890b9763c19aa714cf4549726f6e9","mapSHA":"cf818738a2a71ec7cd3574a6b40221298e128aca9d2cb25564f4def581c2cdbd","bytes":9628220,"triangles":4247539,"meshes":117,"lights":630,"vertices":5928532,"errorAxisMm":1.171112060546875};
-const shader={"wGeom":"#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0)in vec3 pos;\nlayout(location=1)in vec3 norm;\nlayout(location=2)in float material;\nuniform vec3 lo,span,eye,R,U,F;\nuniform vec4 frustum;\nuniform bool orthographic;\nout vec3 P;\nout vec3 N;\nflat out int slot;\nvoid main(){\n P=pos*span+lo;N=norm;slot=int(material+.5);\n vec3 q=P-eye;\n float d=dot(q,F),z0=frustum.z,z1=frustum.w;\n float w=orthographic?1.:d;\n float z=orthographic?(2.*d-z1-z0)/(z1-z0):((z1+z0)*d-2.*z1*z0)/(z1-z0);\n gl_Position=vec4(dot(q,R)/frustum.x,dot(q,U)/frustum.y,z,w);\n}\n","wSurface":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\nin vec3 P;\nin vec3 N;\nflat in int slot;\nlayout(location=0)out vec4 base;\nlayout(location=1)out vec4 detail;\nuniform vec3 eye;\nuniform sampler2D palette;\nuniform sampler3D grain;\nfloat noise3(vec3 p){\n vec3 f=fract(p);\n vec3 k=f*f*(3.-2.*f)-f;\n return textureLod(grain,(p+k+.5)/64.,0.).r;\n}\nfloat fbm(vec3 p){\n return .5+.40*(noise3(p)-.5)+.235*(noise3(p.yzx*2.073+12.73)-.5)+.142*(noise3(p.zxy*4.323+7.912)-.5);\n}\nvec2 octa(vec3 n){\n n/=abs(n.x)+abs(n.y)+abs(n.z);\n vec2 q=n.xy;\n if(n.z<0.)q=(1.-abs(q.yx))*mix(vec2(-1),vec2(1),step(vec2(0.),q));\n return q*.5+.5;\n}\nvoid main(){\n vec4 a0=texelFetch(palette,ivec2(0,slot),0),a1=texelFetch(palette,ivec2(1,slot),0),a2=texelFetch(palette,ivec2(2,slot),0);\n vec3 p=P.yxz,n=normalize(N),V=normalize(eye-P);\n if(dot(V,n)<0.)n=-n;\n float dist=length(eye-P),mode=a0.w,metal=a1.w,rough=a2.x,glow=a2.y,h=0.;\n vec3 low=a0.xyz,high=a1.xyz,color=low;\n float a=fbm(p*.38+vec3(31.07,6.7,13.3));\n float c=fbm(p*5.7+vec3(7.4,8.2,6.41));\n float f=mix(fbm(p*72.),.50,smoothstep(3.5,19.,dist));\n float t=.5+.80*(mix(a,c,.49)-.5);\n vec3 tint=mix(vec3(.0074,.0059,.0086),low,clamp((t-.26)/.225,0.,1.));\n tint=mix(tint,high,clamp((t-.485)/.205,0.,1.));\n if(mode>.5&&mode<2.5){\n   float wash=fbm(p*vec3(2.14,2.37,.23));\n   float ox=1.-smoothstep(mode>1.5?.397:.413,mode>1.5?.451:.469,mix(mix(t,f,.15),wash,.21));\n   ox*=mix(.92,.49,smoothstep(.55,.88,n.z));\n   ox=clamp(ox*a2.z,0.,1.);\n   vec3 rust=mix(vec3(.016,.0086,.011),vec3(.093,.03,.012),clamp((c-.31)/.198,0.,1.));\n   rust=mix(rust,vec3(.327,.136,.048),clamp((c-.508)/.152,0.,1.));\n   color=mix(tint,rust,ox);\n   rough=mix(mix(.32,.58,clamp((f-.32)/.35,0.,1.)),.805,ox);\n   metal=mix(metal,.09,ox);\n   h=(mix(c,f,.48)-ox*.285)*.0031;\n }else if(mode>2.5&&mode<3.5){\n   float mineral=fbm(p*vec3(1.6,1.65,.12)+.31*c);\n   color=mix(tint,low,.27)*(.68+.62*mineral);\n   color*=mix(vec3(.52,.49,.51),vec3(1.),smoothstep(.33,.54,.74*mineral+.26*a));\n   rough=mix(.49,.9,clamp((c-.35)/.30,0.,1.));\n   h=mix(c,f,.5)*.0087;\n }else if(mode>3.5&&mode<4.5){\n   float a3=fbm(p*.82+vec3(3.71,24.,2.3));\n   float wet=1.-smoothstep(.37,.47,mix(a3,c,.2));\n   float x=abs((a+.45*a3+.052*c+.015*f)-.659);\n   float thin=1.-smoothstep(.00032,.0028+min(.006,dist*.00027),x);\n   float crack=thin*(1.-smoothstep(4.,22.,dist))*smoothstep(.43,.60,a3);\n   tint=mix(tint,mix(low,high,.12),.36);\n   color=mix(tint,tint*vec3(.51,.50,.54),wet);\n   color=mix(color,vec3(.024,.018,.023),crack*.76);\n   rough=mix(mix(.44,.84,clamp((c-.29)/.39,0.,1.)),.18,wet);\n   h=mix(mix(c,f,.46)-crack*.21,.5,wet*.94)*.008;\n }else if(mode>4.5&&mode<5.5){\n   float edge=pow(1.-clamp(abs(dot(V,n)),0.,1.),1.7);\n   color=mix(low,high,clamp(.32+edge*.62+(c-.5)*1.85,0.,1.));\n   color=mix(color,vec3(.68,1.,.955),smoothstep(.59,.95,edge));h=c*.007;\n }else if(mode>6.5){\n   vec2 q=p.xy;\n   vec2 warp=vec2(noise3(vec3(q*.83,6.)),noise3(vec3(q*.73,4.)));\n   vec3 bed=vec3(q+.48*warp,1.7);\n   float broad=fbm(bed*.49),lace=noise3(bed*2.31),filmGrain=noise3(bed*12.6);\n   float silt=smoothstep(.32,.66,broad+(lace-.5)*.175+(filmGrain-.5)*.07);\n   float film=smoothstep(.60,.71,broad+(lace-.5)*.24+(filmGrain-.5)*.14);\n   vec2 Q=q+warp*.094;\n   float fade=1.-smoothstep(3.,17.,dist);\n   vec2 slope=vec2(.018,.047)*cos(dot(Q,vec2(5.71,15.6)))+\n              vec2(-.042,.011)*sin(dot(Q,vec2(-24.1,6.4)))+\n              vec2(.009,-.018)*sin(dot(Q,vec2(24.,-46.7))+warp.x*2.8)*fade;\n   vec2 delta=mod(Q+.018*warp.yx,5.7)-2.85;\n   float d=length(delta);\n   slope+=delta/(d+.003)*(.105*cos(d*32.7)*exp(-d*1.83)*fade);\n   slope+=(vec2(noise3(vec3(q*9.4,1.)),noise3(vec3(q*10.2,2.)))-.5)*.078*fade;\n   n=normalize(vec3(-slope.yx,1.));\n   float grazing=pow(clamp(1.-dot(n,V),0.,1.),3.5);\n   color=mix(vec3(.024,.048,.016),vec3(.168,.205,.046),silt);\n   color=mix(color,vec3(.29,.284,.095),film*.58)*(.97-.25*grazing);\n   rough=.125+.074*lace+.135*film+.04*(1.-fade);\n   metal=.015;\n }else if(mode>5.5)color=low*(.86+.28*c);\n if(mode>.5&&mode<4.5)color*=mix(.68,1.07,clamp((f-.30)/.38,0.,1.));\n if(a2.w>.5){\n  float trail=fbm(p*vec3(14.,14.,1.15));\n  float wash=smoothstep(.54,.68,.66*trail+.34*a)*(.08+.34*(1.-abs(n.z)));\n  color=mix(color,color*vec3(.43,.32,.26),wash);\n  rough=mix(rough,.68,wash);h+=trail*.00053;\n }\n vec3 dx=dFdx(P),dy=dFdy(P),ca=cross(dy,n),cb=cross(n,dx);\n float denom=dot(dx,ca);\n vec3 grad=(ca*dFdx(h)+cb*dFdy(h))*sign(denom)/max(abs(denom),.00000001);\n n=normalize(n-grad*(1.-.88*smoothstep(3.,18.,dist))/(1.+length(grad)));\n base=vec4(sqrt(max(color,vec3(.001))),mode>6.5?1.:min(.97,glow/16.));\n detail=vec4(octa(n),clamp(rough,.12,.96),clamp(metal,0.,1.));\n}\n","wScreen":"#version 300 es\nprecision highp float;\nout vec2 uv;\nvoid main(){\n vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));\n uv=q;gl_Position=vec4(q*2.-1.,0.,1.);\n}\n","wTiny":"#version 300 es\nprecision highp float;\nvoid main(){}\n","wBeauty":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\nprecision highp usampler2D;\nin vec2 uv;\nout vec4 result;\nuniform sampler2D albedoTex,normalTex,zTex,lamps,shapes;\nuniform highp usampler2D tiles;\nuniform highp sampler2DShadow shadows;\nuniform vec3 eye,R,U,F,sunF,sunC;\nuniform vec4 frustum;\nuniform vec2 invRes;\nuniform float atlasPx,torch,strength;\nuniform bool ortho;\nuniform int tier;\nfloat sat(float k){return clamp(k,0.,1.);}\nfloat fourth(float x){float a=x*x;return a*a;}\nfloat linearZ(float d){float f=frustum.w,n=frustum.z;return ortho?mix(n,f,d):(f*n)/(f-d*(f-n));}\nvec3 normalFrom(vec2 e){\n vec2 p=2.*e-1.;vec3 v=vec3(p.xy,1.-abs(p.x)-abs(p.y));\n v.xy+=mix(vec2(1.),vec2(-1.),step(vec2(0.),v.xy))*sat(-v.z);\n return normalize(v);\n}\nvec3 rayOff(vec2 t){return R*((t.x*2.-1.)*frustum.x)+U*((t.y*2.-1.)*frustum.y);}\nvec3 offset3D(vec2 t,float z){return F*z+rayOff(t)*(ortho?1.:z);}\n    float bump(float x,float center,float width) {\n        float a=sat(1.0-abs(x-center)/width);\n        return a*a*(3.-2.*a);\n    }\n    float integrate(vec3 eye,vec3 ray,float limit,vec3 key,vec3 axis,bool blue)\n    {\n        vec3 L=normalize(axis);\n        vec3 a=eye-key-L*dot(eye-key,L);\n        vec3 b=ray-L*dot(ray,L);\n        float A=max(.000001,dot(b,b));\n        float B=dot(a,b);\n        float C=dot(a,a)-67.24;\n        float disc=B*B-A*C;\n        if (disc<0.)return 0.;\n        float dz=abs(ray.z)<1.e-6?.000001:ray.z;\n        float z0=(2.75-eye.z)/dz;\n        float z1=(41.-eye.z)/dz;\n        float t0=max(max((-B-sqrt(disc))/A,0.),min(z0,z1));\n        float t1=min(min((-B+sqrt(disc))/A,limit),max(z0,z1));\n        if (t0>=t1)return 0.;\n        vec3 F=vec3(-.055,1.,-(L.y-.055*L.x)/L.z);\n        vec3 G=vec3(.845,1.,-(L.y+.845*L.x)/L.z);\n        int count=blue?24:12;\n        float span=(t1-t0)/float(count);\n        float energy=0.;\n        for(int i=0;i<count;i++){\n            float t=t0+(float(i)+.5)*span;\n            vec3 q=eye+ray*t;\n            vec3 side=a+b*t;\n            float h=smoothstep(3.5,9.3,q.z);\n            float fall=1.0-smoothstep(6.6,40.15,q.z);\n            float scale=1.-.0056*q.z;\n            float r2=dot(side,side)/(scale*scale);\n            float base=1.0-smoothstep(0.0,blue?52.5:62.,r2);\n            float weight=(.11+.89*h)*fall*fall*base*base;\n            float u=.50+(dot(q-key,F)+.423)*.064/scale;\n            float v=.50+(dot(q-key,G)+.522)*.0465/scale;\n            float bandA=.17+1.62*bump(u,.37,.059)+1.96*bump(u,.57,.095)+.98*bump(u,.756,.073)+.52*bump(u,.20,.055);\n            float bandB=.38+.81*bump(v,.327,.092)+1.47*bump(v,.487,.063)+1.2*bump(v,.642,.087)+.52*bump(v,.767,.071);\n            float dust=1.+.192*sin(dot(q,vec3(.621,.044,.516))+.43*sin(q.x*.41))+.12*sin(dot(q,vec3(-.24,.953,.21)))+.063*sin(dot(q,vec3(.83,-1.15,.6)));\n            float apertures=blue?(.112+bandA*bandB):(.25+.57*bandA*bandB);\n            energy+=weight*apertures*dust/(1.+.012*t);\n        }\n        float phase=.82+.38*sat(dot(-ray,L));\n        return energy*span*phase;\n    }\nvec3 air(vec3 O,vec3 D,float stop){\n if(ortho||length(O)>164.)return vec3(0.);\n float cool=integrate(O,D,stop,vec3(22.,-29.7,43.),vec3(-.444328,.537119,-.716991),true);\nfloat amber=integrate(O,D,stop,vec3(13.14,24.41,37.3),vec3(-.362549,-.510052,-.780003),false);\nreturn cool*.0035*vec3(.30,.48,1.)+amber*.00124*vec3(1.,.445,.176);\n\n}\nfloat visibility(int k,vec3 world,vec3 n,float ndot){\n vec4 o=texelFetch(shapes,ivec2(0,k),0),f=texelFetch(shapes,ivec2(1,k),0),\n      r=texelFetch(shapes,ivec2(2,k),0),u=texelFetch(shapes,ivec2(3,k),0),rect=texelFetch(shapes,ivec2(4,k),0);\n vec3 v=world-o.xyz; float z=dot(v,f.xyz), invSize=atlasPx/rect.z;\n float size=r.w*(o.w>.5?1.:z);\n if(z<=u.w || z>=f.w)return 1.;\n float stepSize=2.*size*invSize;\n v+=n*clamp(.001+stepSize*.75*(1.-.65*ndot),.002,.115);\n z=dot(v,f.xyz);size=r.w*(o.w>.5?1.:z);\n vec2 st=vec2(dot(v,r.xyz),dot(v,u.xyz))/size;\n float margin=max(abs(st.x),abs(st.y));\n if(margin>=.999)return 1.;\n vec2 t=(st*.5+.5)*rect.z+rect.xy;\n z-=clamp(.001+.52*stepSize,.002,.065);\n float zVal=o.w>.5?(z-u.w)/(f.w-u.w):(f.w/(f.w-u.w))*(1.-u.w/max(.001,z));\n float compare=texture(shadows,vec3(t,zVal));\n if((tier>0 && compare<.9999) || (tier>1&&k<8)){\n   vec2 d=vec2(.66,.34)*atlasPx;\n   compare=compare*.24+.19*(texture(shadows,vec3(t+d,zVal))+texture(shadows,vec3(t-d,zVal))+\n            texture(shadows,vec3(t+vec2(d.y,-d.x),zVal))+texture(shadows,vec3(t+vec2(-d.y,d.x),zVal)));\n }\n return mix(.073+.927*compare,1.,smoothstep(.89,.995,margin));\n}\nfloat ambientOcc(vec3 n,vec3 relative,float z){\n if(ortho||z>63.||tier==0)return 1.;\n float pixels=clamp(.48/(z*frustum.y*invRes.y),4.,58.);\n vec2 d=vec2(.814,.581);\n float occ=0.;\n for(int i=0;i<12;i++){\n   d=mat2(-.73737,.67549,-.67549,-.73737)*d;\n   vec2 coord=uv+invRes*d*(2.+float(i)*pixels*.08333);\n   float z1=linearZ(texture(zTex,coord).r);\n   vec3 v=offset3D(coord,z1)-relative;\n   float len=length(v);\n   occ+=sat((dot(n,v)-.008)/max(.003,len)-.1)*sat(1.-len/1.12);\n }\n return clamp(1.-occ*.175,.38,1.);\n}\nvec3 illuminate(vec3 n,vec3 V,vec3 L,vec3 c,float rough,float metal,float soft){\n float NL=sat(dot(n,L)),NV=max(.025,dot(V,n));\n vec3 H=normalize(V+L);\n float NH=sat(dot(n,H)),HV=sat(dot(V,H));\n float aa=clamp(rough*rough+.45*soft,.028,1.);\n float a2=aa*aa,d=NH*NH*(a2-1.)+1.;\n float D=a2/(3.14159265*d*d+.000004);\n float k=(rough+1.)*(rough+1.)*.125;\n float vis=.25/((NL*(1.-k)+k)*(NV*(1.-k)+k));\n vec3 f0=mix(vec3(.04),c,metal);\n vec3 fres=f0+(1.-f0)*fourth(1.-HV)*(1.-HV);\n vec3 kd=(1.-fres)*(1.-metal);\n return NL*(kd*c*.31831+fres*D*vis);\n}\nvec3 tonemap(vec3 c){\n c=max(vec3(0),c*strength);\n vec3 y=c*(2.51*c+vec3(.03))/(c*(2.43*c+vec3(.59))+vec3(.14));\n return pow(max(vec3(0),y),vec3(.454545));\n}\nvoid main(){\n float dep=texture(zTex,uv).r, z=linearZ(dep);\n vec3 delta=offset3D(uv,z),P=eye+delta;\n vec3 D=ortho?F:normalize(delta);\n float dist=length(delta);\n vec3 bg=vec3(.017,.020,.045)*pow(max(.02,1.-max(0.,D.z)*1.42),3.);\n vec3 fog=air(eye,D,dist);\n if(dep>=.9999999){\n   result=vec4(tonemap(bg+fog),0.);\n   return;\n }\n vec4 base=texture(albedoTex,uv), m=texture(normalTex,uv);\n vec3 c=base.rgb*base.rgb, N=normalFrom(m.xy);\n vec3 V=-D;\n if(dot(N,V)<0.)N=-N;\n bool water=base.a>.99;\n float r=m.b,mt=m.a,glow=water?.07:base.a*16.;\n float alias=min(1.,dist*.017);\n r=mix(r,max(.43,r),alias);\n float ao=ambientOcc(N,delta,z);\n float vz=N.z*.5+.5;\n vec3 light=c*mix(vec3(.055,.039,.041),vec3(.147,.154,.214),vz)*ao;\n vec3 L=-sunF;\n float nl=sat(dot(N,L));\n float shadow=1.;\n if(nl>.001){\n  float r2=max(abs(dot(P,texelFetch(shapes,ivec2(2,0),0).xyz)),abs(dot(P,texelFetch(shapes,ivec2(3,0),0).xyz)));\n  shadow=visibility(r2<32.?0:1,P,N,nl);\n  light+=illuminate(N,V,L,c,r,mt,.015)*sunC*shadow;\n }\n ivec2 tile=ivec2(floor(P.xy/2.25))+ivec2(58);\n if(all(greaterThanEqual(tile,ivec2(0)))&&all(lessThan(tile,ivec2(116)))){\n  uvec4 batch=uvec4(0);\n  for(int j=0;j<20;j++){\n   if((j&3)==0)batch=texelFetch(tiles,ivec2(tile.x*5+j/4,tile.y),0);\n   int idx=int(batch[j&3])-1;if(idx<0)break;\n   vec4 pos=texelFetch(lamps,ivec2(0,idx),0);\n   vec3 dv=pos.xyz-P;\n   float ss=dot(dv,dv);if(ss>pos.w*pos.w||ss<.000005)continue;\n   float ds=sqrt(ss);\n   L=dv/ds;nl=dot(L,N);\n   vec4 fwd=texelFetch(lamps,ivec2(1,idx),0);\n   vec4 power=texelFetch(lamps,ivec2(2,idx),0),spec=texelFetch(lamps,ivec2(3,idx),0);\n   float falloff=1.-fourth(ds/pos.w);\n   float gain=falloff*falloff/(ss+max(.001,power.w*power.w));\n   float axis=-dot(fwd.xyz,L);\n   if(fwd.w>1.5)gain*=smoothstep(spec.x,max(spec.x+.00002,spec.y),axis);\n   else if(fwd.w>.5)gain*=max(0.,axis);\n   if(gain<=.0000002)continue;\n   float vis=1.;\n   if(spec.z>-.5 && nl>-.1)vis=visibility(int(spec.z+.1),P,N,max(.0,nl));\n   vec3 direct=illuminate(N,V,L,c,r,mt,min(.6,power.w/ds));\n   vec3 bounce=c*.010*ao*(1.-.55*mt);\n   light+=power.rgb*gain*(direct*vis+bounce);\n  }\n }\n if(torch>.5){\n  float angle=dot(F,D);\n  float flux=43.*smoothstep(.829,.981,angle)*sat(1.-fourth(dist/15.5))/(.16+dist*dist);\n  light+=illuminate(N,V,V,c,r,mt,.09)*vec3(1.,.87,.68)*flux;\n }\n light=light*mix(.36,1.,ao)+glow*c;\n float mist=1.-exp(-.0063*dist);\n vec3 col=mix(light,vec3(.023,.025,.045),mist)+fog;\n float lum=dot(col,vec3(.22,.69,.09));\n result=vec4(tonemap(col),sat(lum*.43-.11));\n}\n","wPost":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nin vec2 uv;\nout vec4 result;\nuniform sampler2D plate,normalDepth,linearDepth,surface;\nuniform vec4 frustum;\nuniform vec3 F,R,U;\nuniform bool ortho;\nuniform int tier;\n// Screen-space reflections with perspective correction, tapered pool edges and a\n// rough reflection fallback where off-screen walls cannot be reconstructed.\nfloat readDepth(vec2 p){\n float z=textureLod(linearDepth,p,0.).r;\n return frustum.w*frustum.z/(frustum.w-z*(frustum.w-frustum.z));\n}\nvec3 recover(vec2 xy){\n vec2 p=2.*xy-1.;vec3 v=vec3(p,1.-abs(p.x)-abs(p.y));\n v.xy+=mix(vec2(1.),vec2(-1.),step(vec2(0.),v.xy))*clamp(-v.z,0.,1.);\n return normalize(v);\n}\nvec3 pond(vec3 color){\n vec3 n=recover(textureLod(normalDepth,uv,0.).rg);\n vec2 xy=(uv*2.-1.)*frustum.xy;\n vec3 eyeDir=F+R*xy.x+U*xy.y;\n vec3 reflected=reflect(normalize(eyeDir),n);\n vec3 origin=vec3(xy,1.)*readDepth(uv);\n vec3 ray=vec3(dot(R,reflected),dot(U,reflected),dot(F,reflected));\n float fres=.072+.53*pow(1.-clamp(dot(n,-normalize(eyeDir)),0.,1.),4.2);\n vec3 ambient=vec3(.292,.308,.346);\n vec3 mirror=ambient;\n if(tier>0){\n  float lo=0.,hi=.09;\n  for(int i=0;i<29;i++){\n   vec3 q=origin+hi*ray;\n   if(q.z<.07)break;\n   vec2 p=(q.xy/(q.z*frustum.xy)+1.)*.5;\n   if(any(lessThanEqual(p,vec2(0.)))||any(greaterThanEqual(p,vec2(1.))))break;\n   float discrepancy=q.z-readDepth(p);\n   if(discrepancy>=0.&&discrepancy<.36+.16*hi&&textureLod(surface,p,0.).a<.99){\n    for(int k=0;k<4;k++){\n     float mid=(lo+hi)*.5;\n     q=origin+mid*ray;\n     p=(q.xy/(q.z*frustum.xy)+1.)*.5;\n     if(q.z>readDepth(p))hi=mid;else lo=mid;\n    }\n    vec2 border=min(p,1.-p);\n    float mask=smoothstep(.005,.08,min(border.x,border.y))*(1.-smoothstep(14.,29.,hi));\n    vec3 reflectedColor=textureLod(plate,p,clamp(.55+hi*.12,.55,2.8)).rgb;\n    float weight=.94*(1.-.76*smoothstep(7.,21.,origin.z));\n    mirror=mix(ambient,reflectedColor,mask*weight);\n    break;\n   }\n   lo=hi;hi=hi*1.155+.068;\n  }\n }\n return mix(color,mirror,fres);\n}\nuniform vec2 invRes;\nfloat luma(vec3 c){return dot(c,vec3(.27,.64,.09));}\nvec3 sampleBase(vec2 t){return textureLod(plate,t,0.).rgb;}\nvec3 glare(vec2 t,float l){\n vec4 p=textureLod(plate,t,l);\n return p.rgb*p.a;\n}\nvec3 fxaa(vec2 t){\n vec3 c=sampleBase(t);float m=luma(c);\n vec3 tl=sampleBase(t+vec2(-.73,.73)*invRes), tr=sampleBase(t+.73*invRes);\n vec3 bl=sampleBase(t-.73*invRes), br=sampleBase(t+vec2(.73,-.73)*invRes);\n float a=luma(tl),b=luma(tr),d=luma(bl),e=luma(br);\n float mi=min(min(a,b),min(d,e)),mx=max(max(a,b),max(d,e));\n float delta=max(mx,m)-min(mi,m);\n if(delta<max(.045,mx*.121))return c;\n vec2 dir=vec2((a+b)-(d+e),(a+d)-(b+e));\n dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+max(.0078,(a+b+d+e)*.03125)),vec2(-6.),vec2(6.))*invRes;\n vec3 q=(sampleBase(t+dir*.1666667)+sampleBase(t-dir*.1666667))*.5;\n vec3 r=q*.5+.25*(sampleBase(t+dir*.5)+sampleBase(t-dir*.5));\n float v=luma(r);\n return mix(c,(v<mi||v>mx)?q:r,.86);\n}\nvoid main(){\n vec3 c=tier==0?sampleBase(uv):fxaa(uv);\n if(!ortho&&textureLod(surface,uv,0.).a>.99)c=pond(c);\n vec3 g=glare(uv,2.)*.095+glare(uv,3.33)*.28+glare(uv,4.66)*.36+glare(uv,6.0)*.33;\n vec2 q=uv*(1.-uv);\n float shade=.78+.22*pow(max(.0,16.*q.x*q.y),.33);\n float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;\n c=(c*(1.-.3*g)+g*.68)*shade;\n c=(c-.19)*1.04+.19+.004*dust;\n result=vec4(c,1.);\n}\n"};
+const BUILD={"sha":"e06747044323f3bed713c35291e71cf3ca75e7be75a33d927b7b6d50ce9aba4a","mapSHA":"cf818738a2a71ec7cd3574a6b40221298e128aca9d2cb25564f4def581c2cdbd","wetSHA":"d8d2beb2d0309abcc00b9adb0fe2f5391da57bbac26515ff0e03c8a326690ee9","lightDepth":{"start":138460352,"w":3584,"h":2240,"size":112,"scale":17,"width":32,"lights":631,"usable":621},"wetCount":21894,"bytes":15454443,"triangles":5096619,"meshes":161,"lights":678,"vertices":7572818,"errorAxisMm":1.171112060546875};
+const shader={"wGeom":"#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0)in vec3 pos;\nlayout(location=1)in vec3 norm;\nlayout(location=2)in float material;\nuniform vec3 lo,span,eye,R,U,F;\nuniform vec4 frustum;\nuniform bool orthographic;\nout vec3 P;\nout vec3 N;\nflat out int slot;\nvoid main(){\n P=pos*span+lo;N=norm;slot=int(material+.5);\n vec3 q=P-eye;\n float d=dot(q,F),z0=frustum.z,z1=frustum.w;\n float w=orthographic?1.:d;\n float z=orthographic?(2.*d-z1-z0)/(z1-z0):((z1+z0)*d-2.*z1*z0)/(z1-z0);\n gl_Position=vec4(dot(q,R)/frustum.x,dot(q,U)/frustum.y,z,w);\n}\n","wSurface":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\nin vec3 P;\nin vec3 N;\nflat in int slot;\nlayout(location=0)out vec4 base;\nlayout(location=1)out vec4 detail;\nuniform vec3 eye;\nuniform float reflectedFloor;\nuniform sampler2D palette;\nuniform sampler3D grain;\nfloat noise3(vec3 p){\n vec3 f=fract(p);\n vec3 k=f*f*(3.-2.*f)-f;\n return textureLod(grain,(p+k+.5)/64.,0.).r;\n}\nfloat fbm(vec3 p){\n return .5+.40*(noise3(p)-.5)+.235*(noise3(p.yzx*2.073+12.73)-.5)+.142*(noise3(p.zxy*4.323+7.912)-.5);\n}\nvec2 octa(vec3 n){\n n/=abs(n.x)+abs(n.y)+abs(n.z);\n vec2 q=n.xy;\n if(n.z<0.)q=(1.-abs(q.yx))*mix(vec2(-1),vec2(1),step(vec2(0.),q));\n return q*.5+.5;\n}\nvoid main(){\n if(P.z<reflectedFloor)discard;\n vec4 a0=texelFetch(palette,ivec2(0,slot),0),a1=texelFetch(palette,ivec2(1,slot),0),a2=texelFetch(palette,ivec2(2,slot),0);\n vec3 p=P.yxz,n=normalize(N),V=normalize(eye-P);\n if(dot(V,n)<0.)n=-n;\n float dist=length(eye-P),mode=a0.w,metal=a1.w,rough=a2.x,glow=a2.y,h=0.;\n vec3 low=a0.xyz,high=a1.xyz,color=low;\n float a=fbm(p*.38+vec3(31.07,6.7,13.3));\n float c=fbm(p*5.7+vec3(7.4,8.2,6.41));\n float f=mix(fbm(p*72.),.50,smoothstep(3.5,19.,dist));\n float t=.5+.80*(mix(a,c,.49)-.5);\n vec3 tint=mix(vec3(.0074,.0059,.0086),low,clamp((t-.26)/.225,0.,1.));\n tint=mix(tint,high,clamp((t-.485)/.205,0.,1.));\n if(mode>.5&&mode<2.5){\n   float wash=fbm(p*vec3(2.14,2.37,.23));\n   float ox=1.-smoothstep(mode>1.5?.397:.413,mode>1.5?.451:.469,mix(mix(t,f,.15),wash,.21));\n   ox*=mix(.92,.49,smoothstep(.55,.88,n.z));\n   ox=clamp(ox*a2.z,0.,1.);\n   vec3 rust=mix(vec3(.016,.0086,.011),vec3(.093,.03,.012),clamp((c-.31)/.198,0.,1.));\n   rust=mix(rust,vec3(.327,.136,.048),clamp((c-.508)/.152,0.,1.));\n   color=mix(tint,rust,ox);\n   rough=mix(mix(.32,.58,clamp((f-.32)/.35,0.,1.)),.805,ox);\n   metal=mix(metal,.09,ox);\n   h=(mix(c,f,.48)-ox*.285)*.0031;\n }else if(mode>2.5&&mode<3.5){\n   float mineral=fbm(p*vec3(1.6,1.65,.12)+.31*c);\n   color=mix(tint,low,.27)*(.68+.62*mineral);\n   color*=mix(vec3(.52,.49,.51),vec3(1.),smoothstep(.33,.54,.74*mineral+.26*a));\n   rough=mix(.49,.9,clamp((c-.35)/.30,0.,1.));\n   h=mix(c,f,.5)*.0087;\n }else if(mode>3.5&&mode<4.5){\n   float a3=fbm(p*.82+vec3(3.71,24.,2.3));\n   float wet=1.-smoothstep(.37,.47,mix(a3,c,.2));\n   float x=abs((a+.45*a3+.052*c+.015*f)-.659);\n   float thin=1.-smoothstep(.00032,.0028+min(.006,dist*.00027),x);\n   float crack=thin*(1.-smoothstep(4.,22.,dist))*smoothstep(.43,.60,a3);\n   tint=mix(tint,mix(low,high,.12),.36);\n   color=mix(tint,tint*vec3(.51,.50,.54),wet);\n   color=mix(color,vec3(.024,.018,.023),crack*.76);\n   rough=mix(mix(.44,.84,clamp((c-.29)/.39,0.,1.)),.18,wet);\n   h=mix(mix(c,f,.46)-crack*.21,.5,wet*.94)*.008;\n }else if(mode>4.5&&mode<5.5){\n   float edge=pow(1.-clamp(abs(dot(V,n)),0.,1.),1.7);\n   color=mix(low,high,clamp(.32+edge*.62+(c-.5)*1.85,0.,1.));\n   color=mix(color,vec3(.68,1.,.955),smoothstep(.59,.95,edge));h=c*.007;\n }else if(mode>5.5)color=low*(.86+.28*c);\n if(mode>.5&&mode<4.5)color*=mix(.68,1.07,clamp((f-.30)/.38,0.,1.));\n // Waterline and leaching follow the actual cistern elevations.\n if(P.z<-4.2&&mode<5.5){\n   float z0=P.y>45.?(P.x>0.?-5.25:-5.16):(P.x>57.375?-5.08:-5.26);\n   float wet=1.-smoothstep(-.04,.218,P.z-z0+.095*(f-.5)+.205*(c-.5));\n   float line=1.-smoothstep(.01,.05,abs(P.z-z0-.07-.15*(c-.5)));\n   float moss=smoothstep(.36,.65,c)*smoothstep(.43,.7,a);\n   color=mix(color,color*vec3(.46,.53,.44)+moss*vec3(.02,.035,.008),wet);\n   color=mix(color,vec3(.105,.125,.048),line*.37);\n   rough=mix(rough,.224,wet*.68);\n }\n if(a2.w>.5){\n  float trail=fbm(p*vec3(14.,14.,1.15));\n  float wash=smoothstep(.54,.68,.66*trail+.34*a)*(.08+.34*(1.-abs(n.z)));\n  color=mix(color,color*vec3(.43,.32,.26),wash);\n  rough=mix(rough,.68,wash);h+=trail*.00053;\n }\n vec3 dx=dFdx(P),dy=dFdy(P),ca=cross(dy,n),cb=cross(n,dx);\n float denom=dot(dx,ca);\n vec3 grad=(ca*dFdx(h)+cb*dFdy(h))*sign(denom)/max(abs(denom),.00000001);\n n=normalize(n-grad*(1.-.88*smoothstep(3.,18.,dist))/(1.+length(grad)));\n base=vec4(sqrt(max(color,vec3(.001))),mode>6.5?1.:min(.97,glow/16.));\n detail=vec4(octa(n),clamp(rough,.12,.96),clamp(metal,0.,1.));\n}\n","wScreen":"#version 300 es\nprecision highp float;\nout vec2 uv;\nvoid main(){\n vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));\n uv=q;gl_Position=vec4(q*2.-1.,0.,1.);\n}\n","wTiny":"#version 300 es\nprecision highp float;\nvoid main(){}\n","wBeauty":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\nprecision highp usampler2D;\nin vec2 uv;\nout vec4 result;\nuniform sampler2D albedoTex,normalTex,zTex,lamps,shapes,bulbDepth;\nuniform vec4 bulbParams;\nuniform highp usampler2D tiles;\nuniform highp sampler2DShadow shadows;\nuniform vec3 eye,R,U,F,sunF,sunC;\nuniform vec4 frustum;\nuniform vec2 invRes;\nuniform float atlasPx,torch,strength;\nuniform bool ortho;\nuniform int tier;\nfloat sat(float k){return clamp(k,0.,1.);}\nfloat fourth(float x){float a=x*x;return a*a;}\nfloat linearZ(float d){float f=frustum.w,n=frustum.z;return ortho?mix(n,f,d):(f*n)/(f-d*(f-n));}\nvec3 normalFrom(vec2 e){\n vec2 p=2.*e-1.;vec3 v=vec3(p.xy,1.-abs(p.x)-abs(p.y));\n v.xy+=mix(vec2(1.),vec2(-1.),step(vec2(0.),v.xy))*sat(-v.z);\n return normalize(v);\n}\nvec3 rayOff(vec2 t){return R*((t.x*2.-1.)*frustum.x)+U*((t.y*2.-1.)*frustum.y);}\nvec3 offset3D(vec2 t,float z){return F*z+rayOff(t)*(ortho?1.:z);}\n    float bump(float x,float center,float width) {\n        float a=sat(1.0-abs(x-center)/width);\n        return a*a*(3.-2.*a);\n    }\n    float integrate(vec3 eye,vec3 ray,float limit,vec3 key,vec3 axis,bool blue)\n    {\n        vec3 L=normalize(axis);\n        vec3 a=eye-key-L*dot(eye-key,L);\n        vec3 b=ray-L*dot(ray,L);\n        float A=max(.000001,dot(b,b));\n        float B=dot(a,b);\n        float C=dot(a,a)-67.24;\n        float disc=B*B-A*C;\n        if (disc<0.)return 0.;\n        float dz=abs(ray.z)<1.e-6?.000001:ray.z;\n        float z0=(2.75-eye.z)/dz;\n        float z1=(41.-eye.z)/dz;\n        float t0=max(max((-B-sqrt(disc))/A,0.),min(z0,z1));\n        float t1=min(min((-B+sqrt(disc))/A,limit),max(z0,z1));\n        if (t0>=t1)return 0.;\n        vec3 F=vec3(-.055,1.,-(L.y-.055*L.x)/L.z);\n        vec3 G=vec3(.845,1.,-(L.y+.845*L.x)/L.z);\n        int count=blue?24:12;\n        float span=(t1-t0)/float(count);\n        float energy=0.;\n        for(int i=0;i<count;i++){\n            float t=t0+(float(i)+.5)*span;\n            vec3 q=eye+ray*t;\n            vec3 side=a+b*t;\n            float h=smoothstep(3.5,9.3,q.z);\n            float fall=1.0-smoothstep(6.6,40.15,q.z);\n            float scale=1.-.0056*q.z;\n            float r2=dot(side,side)/(scale*scale);\n            float base=1.0-smoothstep(0.0,blue?52.5:62.,r2);\n            float weight=(.11+.89*h)*fall*fall*base*base;\n            float u=.50+(dot(q-key,F)+.423)*.064/scale;\n            float v=.50+(dot(q-key,G)+.522)*.0465/scale;\n            float bandA=.17+1.62*bump(u,.37,.059)+1.96*bump(u,.57,.095)+.98*bump(u,.756,.073)+.52*bump(u,.20,.055);\n            float bandB=.38+.81*bump(v,.327,.092)+1.47*bump(v,.487,.063)+1.2*bump(v,.642,.087)+.52*bump(v,.767,.071);\n            float dust=1.+.192*sin(dot(q,vec3(.621,.044,.516))+.43*sin(q.x*.41))+.12*sin(dot(q,vec3(-.24,.953,.21)))+.063*sin(dot(q,vec3(.83,-1.15,.6)));\n            float apertures=blue?(.112+bandA*bandB):(.25+.57*bandA*bandB);\n            energy+=weight*apertures*dust/(1.+.012*t);\n        }\n        float phase=.82+.38*sat(dot(-ray,L));\n        return energy*span*phase;\n    }\nvec3 air(vec3 O,vec3 D,float stop){\n if(ortho||length(O)>164.)return vec3(0.);\n float cool=integrate(O,D,stop,vec3(22.,-29.7,43.),vec3(-.444328,.537119,-.716991),true);\nfloat amber=integrate(O,D,stop,vec3(13.14,24.41,37.3),vec3(-.362549,-.510052,-.780003),false);\nreturn cool*.0035*vec3(.30,.48,1.)+amber*.00124*vec3(1.,.445,.176);\n\n}\nfloat visibility(int k,vec3 world,vec3 n,float ndot){\n vec4 o=texelFetch(shapes,ivec2(0,k),0),f=texelFetch(shapes,ivec2(1,k),0),\n      r=texelFetch(shapes,ivec2(2,k),0),u=texelFetch(shapes,ivec2(3,k),0),rect=texelFetch(shapes,ivec2(4,k),0);\n vec3 v=world-o.xyz; float z=dot(v,f.xyz), invSize=atlasPx/rect.z;\n float size=r.w*(o.w>.5?1.:z);\n if(z<=u.w || z>=f.w)return 1.;\n float stepSize=2.*size*invSize;\n v+=n*clamp(.001+stepSize*.75*(1.-.65*ndot),.002,.115);\n z=dot(v,f.xyz);size=r.w*(o.w>.5?1.:z);\n vec2 st=vec2(dot(v,r.xyz),dot(v,u.xyz))/size;\n float margin=max(abs(st.x),abs(st.y));\n if(margin>=.999)return 1.;\n vec2 t=(st*.5+.5)*rect.z+rect.xy;\n z-=clamp(.001+.52*stepSize,.002,.065);\n float zVal=o.w>.5?(z-u.w)/(f.w-u.w):(f.w/(f.w-u.w))*(1.-u.w/max(.001,z));\n float compare=texture(shadows,vec3(t,zVal));\n if((tier>0 && compare<.9999) || (tier>1&&k<8)){\n   vec2 d=vec2(.66,.34)*atlasPx;\n   compare=compare*.24+.19*(texture(shadows,vec3(t+d,zVal))+texture(shadows,vec3(t-d,zVal))+\n            texture(shadows,vec3(t+vec2(d.y,-d.x),zVal))+texture(shadows,vec3(t+vec2(-d.y,d.x),zVal)));\n }\n return mix(.073+.927*compare,1.,smoothstep(.89,.995,margin));\n}\n// Radial depth at each bulb in an offline octahedral shadow atlas.\nfloat pointVis(float id,vec3 dv,vec3 n,float dist,float incidence){\n if(id<0.||dist>16.96||tier==0)return 1.;\n float resolution=bulbParams.x;\n float footprint=dist*3.68/resolution;\n vec3 d=-dv+n*(.009+footprint*.69*(1.-incidence));\n float testDist=max(.0,length(d)-.012-footprint*mix(1.64,.67,incidence));\n d/=max(.001,abs(d.x)+abs(d.y)+abs(d.z));\n vec2 q=d.xy;\n if(d.z<0.)q=(1.-abs(q.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),q));\n vec2 texel=(q*.5+.5)*resolution-.5;\n vec2 center=floor(vec2(mod(id,bulbParams.y),id/bulbParams.y))*resolution;\n float vis=0.;\n // Depth comparisons are evaluated prior to interpolation to prevent bleeding.\n float feather=clamp(.016+.47*footprint,.028,.15);\n vec2 f=fract(texel);\n for(int j=0;j<4;j++){\n  vec2 off=vec2(j&1,j>>1);\n  ivec2 coord=ivec2(center+clamp(floor(texel)+off,vec2(0.),vec2(resolution-1.)));\n  float reach=texelFetch(bulbDepth,coord,0).r;\n  vec2 w=mix(1.-f,f,off);\n  vis+=w.x*w.y*smoothstep(testDist-feather,testDist+feather,reach*reach*bulbParams.z);\n }\n return mix(.087,1.,vis);\n}\nfloat ambientOcc(vec3 n,vec3 relative,float z){\n if(ortho||z>63.||tier==0)return 1.;\n float pixels=clamp(.48/(z*frustum.y*invRes.y),4.,58.);\n vec2 d=vec2(.814,.581);\n float occ=0.;\n for(int i=0;i<12;i++){\n   d=mat2(-.73737,.67549,-.67549,-.73737)*d;\n   vec2 coord=uv+invRes*d*(2.+float(i)*pixels*.08333);\n   float z1=linearZ(texture(zTex,coord).r);\n   vec3 v=offset3D(coord,z1)-relative;\n   float len=length(v);\n   occ+=sat((dot(n,v)-.008)/max(.003,len)-.1)*sat(1.-len/1.12);\n }\n return clamp(1.-occ*.195,.37,1.);\n}\nvec3 illuminate(vec3 n,vec3 V,vec3 L,vec3 c,float rough,float metal,float soft){\n float NL=sat(dot(n,L)),NV=max(.025,dot(V,n));\n vec3 H=normalize(V+L);\n float NH=sat(dot(n,H)),HV=sat(dot(V,H));\n float aa=clamp(rough*rough+.45*soft,.028,1.);\n float a2=aa*aa,d=NH*NH*(a2-1.)+1.;\n float D=a2/(3.14159265*d*d+.000004);\n float k=(rough+1.)*(rough+1.)*.125;\n float vis=.25/((NL*(1.-k)+k)*(NV*(1.-k)+k));\n vec3 f0=mix(vec3(.04),c,metal);\n vec3 fres=f0+(1.-f0)*fourth(1.-HV)*(1.-HV);\n vec3 kd=(1.-fres)*(1.-metal);\n return NL*(kd*c*.31831+fres*D*vis);\n}\nvec3 tonemap(vec3 c){\n c=max(vec3(0),c*strength);\n // A soft highlight shoulder preserves color in bright fixture pools.\n c*=.98/(1.+.168*max(max(c.r,c.g),c.b));\n vec3 y=c*(2.51*c+vec3(.03))/(c*(2.43*c+vec3(.59))+vec3(.14));\n return pow(max(vec3(0),y),vec3(.454545));\n}\nvoid main(){\n float dep=texture(zTex,uv).r, z=linearZ(dep);\n vec3 delta=offset3D(uv,z),P=eye+delta;\n vec3 D=ortho?F:normalize(delta);\n float dist=length(delta);\n vec3 bg=vec3(.017,.020,.045)*pow(max(.02,1.-max(0.,D.z)*1.42),3.);\n vec3 fog=air(eye,D,dist);\n if(dep>=.9999999){\n   result=vec4(tonemap(bg+fog),0.);\n   return;\n }\n vec4 base=texture(albedoTex,uv), m=texture(normalTex,uv);\n vec3 c=base.rgb*base.rgb, N=normalFrom(m.xy);\n if(base.a>.99){\n  vec2 a=m.xy*2.-1.;a*=abs(a);\n  N=vec3(a,sqrt(max(.001,1.-dot(a,a))));\n }\n vec3 V=-D;\n if(dot(N,V)<0.)N=-N;\n bool water=base.a>.99;\n float r=m.b,mt=water?.012:m.a,glow=water?.055:base.a*16.;\n float alias=min(1.,dist*.017);\n r=mix(r,max(.43,r),alias);\n float ao=ambientOcc(N,delta,z);\n float vz=N.z*.5+.5;\n vec3 light=c*mix(vec3(.067,.051,.051),vec3(.167,.175,.231),vz)*ao;\n vec3 L=-sunF;\n float nl=sat(dot(N,L));\n float shadow=1.;\n if(nl>.001){\n  float r2=max(abs(dot(P,texelFetch(shapes,ivec2(2,0),0).xyz)),abs(dot(P,texelFetch(shapes,ivec2(3,0),0).xyz)));\n  shadow=visibility(r2<32.?0:1,P,N,nl);\n  light+=illuminate(N,V,L,c,r,mt,.015)*sunC*shadow;\n }\n ivec2 tile=ivec2(floor(P.xy/2.25))+ivec2(58);\n if(all(greaterThanEqual(tile,ivec2(0)))&&all(lessThan(tile,ivec2(116)))){\n  uvec4 batch=uvec4(0);\n  for(int j=0;j<20;j++){\n   if((j&3)==0)batch=texelFetch(tiles,ivec2(tile.x*5+j/4,tile.y),0);\n   int idx=int(batch[j&3])-1;if(idx<0)break;\n   vec4 pos=texelFetch(lamps,ivec2(0,idx),0);\n   vec3 dv=pos.xyz-P;\n   float ss=dot(dv,dv);if(ss>pos.w*pos.w||ss<.000005)continue;\n   float ds=sqrt(ss);\n   L=dv/ds;nl=dot(L,N);\n   vec4 fwd=texelFetch(lamps,ivec2(1,idx),0);\n   vec4 power=texelFetch(lamps,ivec2(2,idx),0),spec=texelFetch(lamps,ivec2(3,idx),0);\n   float falloff=1.-fourth(ds/pos.w);\n   float gain=falloff*falloff/(ss+max(.001,power.w*power.w));\n   float axis=-dot(fwd.xyz,L);\n   if(fwd.w>1.5)gain*=smoothstep(spec.x,max(spec.x+.00002,spec.y),axis);\n   else if(fwd.w>.5)gain*=max(0.,axis);\n   if(gain<=.0000002)continue;\n   float vis=1.;\n   if(spec.z>-.5 && nl>-.1)vis=visibility(int(spec.z+.1),P,N,max(.0,nl));\n   else if(spec.w>-.5&&nl>.0)vis=pointVis(spec.w,dv,N,ds,nl);\n   if(spec.w>-.5){\n    // Smooth area-light response at the glass instead of hard clipped white spots.\n    gain*=.65+.35*smoothstep(.2,1.92,ds);\n   }\n   vec3 direct=illuminate(N,V,L,c,r,mt,min(.6,power.w/ds));\n   if(water)direct*=.81;\n   vec3 bounce=c*.0124*ao*(1.-.55*mt)*mix(.63,1.,vis);\n   if(water){\n     float glint=pow(sat(dot(N,normalize(V+L))),64.);\n     direct+=vec3(.013,.016,.014)*(glint*1.4+.23)*m.a;\n   }\n   light+=power.rgb*gain*(direct*vis+bounce);\n  }\n }\n if(torch>.5){\n  float angle=dot(F,D);\n  float flux=43.*smoothstep(.829,.981,angle)*sat(1.-fourth(dist/15.5))/(.16+dist*dist);\n  light+=illuminate(N,V,V,c,r,mt,.09)*vec3(1.,.87,.68)*flux;\n }\n light=light*mix(.42,1.,ao)+glow*c;\n if(water){\n   // Rim glints along the traveling crests, never a flat diagrammatic ring.\n   light+=m.a*(c*.186+vec3(.013,.018,.016));\n }\n float mist=1.-exp(-.0063*dist);\n vec3 col=mix(light,vec3(.023,.025,.045),mist)+fog;\n float lum=dot(col,vec3(.22,.69,.09));\n result=vec4(tonemap(col),sat(lum*.43-.11));\n}\n","wPost":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nin vec2 uv;\nout vec4 result;\nuniform sampler2D plate,normalDepth,linearDepth,surface,mirrorView;\nuniform bool haveMirror;\nuniform float mirrorHeight;\nuniform vec3 eye;\nuniform vec4 frustum;\nuniform vec3 F,R,U;\nuniform bool ortho;\nuniform int tier;\n// Screen-space reflections with perspective correction, tapered pool edges and a\n// rough reflection fallback where off-screen walls cannot be reconstructed.\nfloat readDepth(vec2 p){\n float z=textureLod(linearDepth,p,0.).r;\n return frustum.w*frustum.z/(frustum.w-z*(frustum.w-frustum.z));\n}\nvec3 recover(vec2 xy){\n vec2 p=2.*xy-1.;p*=abs(p);\n return vec3(p,sqrt(max(.001,1.-dot(p,p))));\n}\nvec3 pond(vec3 color){\n vec3 n=recover(textureLod(normalDepth,uv,0.).rg);\n vec2 xy=(uv*2.-1.)*frustum.xy;\n vec3 eyeDir=F+R*xy.x+U*xy.y;\n vec3 reflected=reflect(normalize(eyeDir),n);\n vec3 origin=vec3(xy,1.)*readDepth(uv);\n vec3 ray=vec3(dot(R,reflected),dot(U,reflected),dot(F,reflected));\n float fres=.041+.83*pow(1.-clamp(dot(n,-normalize(eyeDir)),0.,1.),4.35);\n fres=clamp(fres+.076+.053*textureLod(normalDepth,uv,0.).a,.074,.91);\n vec3 ambient=vec3(.123,.150,.165);\n vec3 mirror=ambient;\n float height=eye.z+eyeDir.z*origin.z;\n if(haveMirror&&abs(mirrorHeight-height)<.08){\n  vec3 m=reflected*vec3(1.,1.,-1.);\n  vec2 p=(vec2(dot(m,R),dot(m,U))/max(.08,dot(F,m))/frustum.xy+1.)*.5;\n  // Account for the object distance versus distance from the viewer to water.\n  vec2 lookup=mix(uv,p,clamp(4.1/(3.4+origin.z),.245,.81));\n  vec2 edge=min(lookup,1.-lookup);\n  float cover=smoothstep(.0,.042,min(edge.x,edge.y));\n  mirror=mix(ambient,textureLod(mirrorView,clamp(lookup,.001,.999),0.).rgb,cover);\n }else if(tier>0){\n  float lo=0.,hi=.09;\n  for(int i=0;i<29;i++){\n   vec3 q=origin+hi*ray;\n   if(q.z<.07)break;\n   vec2 p=(q.xy/(q.z*frustum.xy)+1.)*.5;\n   if(any(lessThanEqual(p,vec2(0.)))||any(greaterThanEqual(p,vec2(1.))))break;\n   float discrepancy=q.z-readDepth(p);\n   if(discrepancy>=0.&&discrepancy<.36+.16*hi&&textureLod(surface,p,0.).a<.99){\n    for(int k=0;k<4;k++){\n     float mid=(lo+hi)*.5;\n     q=origin+mid*ray;\n     p=(q.xy/(q.z*frustum.xy)+1.)*.5;\n     if(q.z>readDepth(p))hi=mid;else lo=mid;\n    }\n    vec2 border=min(p,1.-p);\n    float mask=smoothstep(.005,.08,min(border.x,border.y))*(1.-smoothstep(14.,29.,hi));\n    vec3 reflectedColor=textureLod(plate,p,clamp(.55+hi*.12,.55,2.8)).rgb;\n    float weight=.94*(1.-.76*smoothstep(7.,21.,origin.z));\n    mirror=mix(ambient,reflectedColor,mask*weight);\n    break;\n   }\n   lo=hi;hi=hi*1.155+.068;\n  }\n }\n return sqrt(mix(color*color,mirror*mirror,fres));\n}\nuniform vec2 invRes;\nfloat luma(vec3 c){return dot(c,vec3(.27,.64,.09));}\nvec3 sampleBase(vec2 t){return textureLod(plate,t,0.).rgb;}\nvec3 glare(vec2 t,float l){\n vec4 p=textureLod(plate,t,l);\n return p.rgb*p.a;\n}\nvec3 fxaa(vec2 t){\n vec3 c=sampleBase(t);float m=luma(c);\n vec3 tl=sampleBase(t+vec2(-.73,.73)*invRes), tr=sampleBase(t+.73*invRes);\n vec3 bl=sampleBase(t-.73*invRes), br=sampleBase(t+vec2(.73,-.73)*invRes);\n float a=luma(tl),b=luma(tr),d=luma(bl),e=luma(br);\n float mi=min(min(a,b),min(d,e)),mx=max(max(a,b),max(d,e));\n float delta=max(mx,m)-min(mi,m);\n if(delta<max(.045,mx*.121))return c;\n vec2 dir=vec2((a+b)-(d+e),(a+d)-(b+e));\n dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+max(.0078,(a+b+d+e)*.03125)),vec2(-6.),vec2(6.))*invRes;\n vec3 q=(sampleBase(t+dir*.1666667)+sampleBase(t-dir*.1666667))*.5;\n vec3 r=q*.5+.25*(sampleBase(t+dir*.5)+sampleBase(t-dir*.5));\n float v=luma(r);\n return mix(c,(v<mi||v>mx)?q:r,.86);\n}\nvoid main(){\n vec3 c=tier==0?sampleBase(uv):fxaa(uv);\n if(!ortho&&textureLod(surface,uv,0.).a>.99)c=pond(c);\n vec3 g=glare(uv,2.)*.095+glare(uv,3.33)*.28+glare(uv,4.66)*.36+glare(uv,6.0)*.33;\n vec2 q=uv*(1.-uv);\n float shade=.78+.22*pow(max(.0,16.*q.x*q.y),.33);\n float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;\n c=(c*(1.-.36*g)+g*.50)*shade;\n c=(c-.19)*1.04+.19+.004*dust;\n result=vec4(c,1.);\n}\n","wWater":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler3D;\nprecision highp sampler2D;\nin vec3 P;\nin vec3 N;\nlayout(location=0)out vec4 base;\nlayout(location=1)out vec4 detail;\nuniform vec3 eye,R,U,F;\nuniform vec4 frustum;\nuniform vec2 invRes;\nuniform sampler2D waterDepth,bed;\nuniform sampler3D grain;\nuniform vec4 impulse[12],stride[12];\nuniform int count;\nuniform float now;\nuniform bool orthographic;\nfloat sat(float v){return clamp(v,0.,1.);}\nfloat noise(vec3 p){\n vec3 f=fract(p);\n return textureLod(grain,(p+f*f*(3.-2.*f)-f+.5)/64.,0.).r;\n}\nfloat sq(float a){return a*a;}\nvec2 ring(vec2 off,float age,float speed,float power,out float crest,out float rim){\n float r=length(off)+.0001;\n float dist=r-.056-age*speed;\n float oscillation=40.*dist+7.*age-2.*sin(age*2.7);\n float outer=exp(-sq(dist/(.102+age*.166)));\n float inner=exp(-sq((dist+.137+age*.37)/(.122+age*.12)));\n float gain=power*smoothstep(0.,.056,age)*(1.-smoothstep(1.17,2.41,age))*exp(-age*.73);\n float packet=cos(oscillation)*outer+.53*inner*sin(oscillation*1.31-.3*age);\n crest=outer*gain*pow(max(0.,sin(oscillation)),4.);\n rim=inner*gain*max(0.,cos(oscillation*1.31));\n return off/r*(.194*gain*packet);\n}\nvoid main(){\n vec2 xy=P.xy;\n vec3 V=normalize(eye-P);\n float dist=length(P-eye);\n float t=now;\n float close=1.-smoothstep(6.,22.,dist);\n vec2 swirl=vec2(noise(vec3(xy*.612,.25+t*.041)),noise(vec3(xy*.567,4.-t*.034)))-.5;\n vec2 q=xy+.082*swirl;\n vec2 grid=(xy/.9+vec2(138.5,140.5))/280.;\n float h=textureLod(waterDepth,grid,0.).r*2.55;\n float shore=1.-smoothstep(.0,.094,h);\n float fine=noise(vec3(xy*15.,2.4-t*.27));\n float turbidity=noise(vec3(xy*.53+swirl,.41));\n float film=smoothstep(.56,.84,.63*turbidity+.23*noise(vec3(q*3.1,4.2))+.14*fine);\n vec2 wind=vec2(.007,.014)*sin(dot(q,vec2(3.71,7.9))-.91*t)\n          +vec2(-.011,.005)*cos(dot(q,vec2(-15.4,6.21))+.72*t)\n          +vec2(.007,-.011)*sin(dot(q,vec2(14.,-27.5))-.98*t+swirl.y*4.)*close;\n wind+=close*(vec2(noise(vec3(xy*5.2+t*.044,.3+t*.11)),noise(vec3(xy*6.1-t*.037,8.-t*.09)))-.5)*.036;\n vec2 slope=wind;float white=0.,foam=0.,silk=0.;\n // The travelling packet carries energy radially. The smaller wake behind it\n // lags the foot and disperses over time. Simultaneous waves add by slope.\n for(int i=0;i<12;i++){\n  if(i>=count)break;\n  vec4 a=impulse[i],b=stride[i];\n  vec2 offset=xy-a.xy;\n  if(abs(P.z-b.x)>.025||dot(offset,offset)>24.)continue;\n  vec2 dir=b.yz;\n  float age=a.z,energy=a.w;\n  float front,rim,coast,trace;\n  float progress=dot(offset,dir);\n  offset-=dir*(.073*(1.-exp(-age*5.)));\n  offset+=.029*swirl+.063*wind;\n  offset-=dir*dot(offset,dir)*.081*exp(-age*2.3);\n  float dist0=length(offset);\n  float v=1.48+.13*energy;\n  slope+=ring(offset,age,v,energy,front,rim);\n  if(age>.115)slope+=ring(offset+dir*.11,age-.115,v*.75,energy*.46,coast,trace);\n  float kick=exp(-age*5.1)*exp(-sq(dist0/(.146+age*.24)))*energy;\n  slope+=kick*(.9*wind+swirl*.25);\n  float lace=noise(vec3(xy*53.,7.+age*2.5));\n  float peak=front+rim*.32;\n  silk+=peak;\n  white+=peak*(.28+.72*lace)*.044;\n  foam+=(kick*.87+peak*.15)*smoothstep(.34,.72,lace);\n  float curl=exp(-sq((dist0-.074-age*.7)/.049))*(1.-smoothstep(.09,.52,age));\n  foam+=curl*energy*smoothstep(.39,.66,fine)*.48;\n }\n vec3 normal=normalize(vec3(-slope,1.));\n vec2 uv=gl_FragCoord.xy*invRes;\n // Refract the real material of the submerged survey floor. Bound UV displacement\n // by the shallow optical path, so quay edges do not smear across deep scenery.\n vec3 incident=orthographic?F:-V;\n vec3 refracted=refract(incident,normal,1./1.333);\n float path=clamp(h,.045,.36)/max(.48,-refracted.z);\n vec3 target=P-eye+refracted*path;\n float w=orthographic?1.:dot(target,F);\n vec2 bend=.5+.5*vec2(dot(target,R),dot(target,U))/(frustum.xy*max(.04,w));\n vec2 deviation=clamp(bend-uv,vec2(-.032),vec2(.032));\n vec3 rock=textureLod(bed,uv+deviation,0.).rgb;\n rock=rock*rock;\n float clarity=.68+.53*turbidity;\n vec3 trans=exp(-path*vec3(4.1,3.41,8.9)*clarity);\n vec3 silt=mix(vec3(.014,.027,.012),vec3(.108,.121,.043),turbidity);\n vec2 under=q+path*refracted.xy;\n float netA=noise(vec3(under*2.2,.157*t));\n float netB=noise(vec3(under*3.8+swirl*2.3,-.136*t+7.));\n float vein=exp(-sq((netA-netB)*11.));\n float caustics=1.+.092*vein+.081*silk;\n vec2 ground=xy+path*refracted.xy;\n vec2 fineGround=mat2(.786,.618,-.618,.786)*ground;\n float grainy=.57*noise(vec3(fineGround*88.,1.))+.43*noise(vec3(ground*133.,3.));\n float mud=noise(vec3(ground*4.,5.));\n float fleck=smoothstep(.61,.87,grainy)*smoothstep(.43,.76,mud)*.62*close;\n rock*=mix(.74,1.29,grainy)*mix(.69,1.21,mud);\n rock=mix(rock,vec3(.41,.28,.14),fleck*.70);\n vec3 color=mix(silt,rock*vec3(.54,.55,.33),trans)*caustics;\n color*=mix(1.,.79,shore);\n color=mix(color,vec3(.146,.144,.043),.34*film);\n color=mix(color,vec3(.29,.318,.217),sat(foam*.82));\n color+=vec3(.68,.79,.63)*white;\n float rough=.097+.061*film+.027*fine+.08*(1.-close)+.11*foam;\n base=vec4(sqrt(clamp(color,.001,1.)),1.);\n vec2 encoded=sign(normal.xy)*sqrt(abs(normal.xy));\n detail=vec4(encoded*.5+.5,rough,sat(.42*silk+.83*foam));\n}\n","wDroplet":"#version 300 es\nprecision highp float;\nprecision highp int;\nuniform vec4 impulse[12],stride[12];\nuniform vec3 eye,R,U,F;\nuniform vec4 frustum;\nuniform float height;\nuniform bool orthographic;\nout vec2 seed;\nfloat rand(float x){return fract(sin(x*142.5+13.37)*18836.12);}\nvoid main(){\n int i=gl_VertexID/28;vec4 a=impulse[i],b=stride[i];\n float j=float(gl_VertexID%28)+a.x*.34+a.y*.41;\n float phi=rand(j)*6.2831853;\n vec2 d=vec2(cos(phi),sin(phi));\n vec2 v=(.35+rand(j+41.)*.68)*d+b.yz*.49;\n float t=a.z-rand(j+27.)*.059;\n float z=(.85+rand(j+61.)*1.18)*sqrt(a.w)*t-4.905*t*t;\n vec3 p=vec3(a.xy+.066*d+t*v,b.x+z)-eye;\n float h=dot(p,F),w=orthographic?1.:h;\n float n=frustum.z,f=frustum.w;\n float depth=orthographic?(2.*h-f-n)/(f-n):((f+n)*h-2.*f*n)/(f-n);\n gl_Position=vec4(dot(p,R)/frustum.x,dot(p,U)/frustum.y,depth,w);\n if(z<.005||h<=n||t<0.)gl_Position=vec4(-3.,0.,0.,1.);\n gl_PointSize=clamp((.003+rand(j+8.63)*.009)*height/(frustum.y*w),1.,15.);\n seed=vec2(rand(j+199.),rand(j+9.));\n}\n","wDropShade":"#version 300 es\nprecision highp float;\nin vec2 seed;\nlayout(location=0)out vec4 base;\nlayout(location=1)out vec4 detail;\nvoid main(){\n vec2 q=gl_PointCoord*2.-1.;q.x*=1.31;\n if(dot(q,q)>.99)discard;\n float gleam=pow(max(0.,1.-distance(q,vec2(-.23,-.31))),6.);\n float edge=smoothstep(.24,.86,dot(q,q));\n float ice=.27+.16*edge+.08*seed.x;\n base=vec4(ice*.81,ice,ice*.89,.012+gleam*.13);\n detail=vec4(q*.31+.5,.082,.04);\n}\n"};
 
 // Build per-cell lists of lights. The sun and its two shadow cascades are evaluated separately.
 function lightData(rows,tier) {
@@ -151,22 +156,22 @@ function lightData(rows,tier) {
  for(const row of rows){
    if(row.kind==='SUN')continue;
    const spot=row.kind==='SPOT',area=row.kind==='AREA',lamp=row.n.startsWith('Fixture');
-   let power=row.power/(area?Math.PI:4*Math.PI)*(spot?.87:area?.8:lamp?1.79:1.26);
+   let power=row.power/(area?Math.PI:4*Math.PI)*(spot?.87:area?.8:lamp?1.53:1.19);
    if(area&&row.n.startsWith('32 '))power*=1.55;
    if(lamp){
       // Compensate clusters of local fixtures sharing an unshadowed corridor.
       const nearby=rows.filter(k=>k.n.startsWith('Fixture')&&Math.hypot(...sub(row.p,k.p))<5.8).length;
-      power/=1+.29*Math.max(0,nearby-2);
+      power/=1+.31*Math.max(0,nearby-2);
    }
    if(row.n.startsWith('Pit glow')||row.n.startsWith('Crossings'))power*=.78;
    const limit=lamp?Math.min(10.9,row.distance*.01):row.custom?row.distance*.01:clamp(2.15+.72*Math.sqrt(row.power),9.5,138);
    let outer=Math.cos(row.angle*rad);
    let radius=area?.17*(row.sx+row.sy)*.01:row.radius*.01;
    lighting.push({p:row.p,F:row.direction,C:mul(row.rgb,power),power,limit,radius,outer,inner:outer+(1-outer)*row.blend,
-     type:area?1:spot?2:0,shadow:row.shadowId??-1,glow:row.vol})
+     type:area?1:spot?2:0,shadow:row.shadowId??-1,oid:row.oid??-1})
  }
  const buf=[];
- for(const k of lighting)buf.push(...k.p,k.limit,...k.F,k.type,...k.C,k.radius,k.outer,k.inner,k.shadow,k.glow);
+ for(const k of lighting)buf.push(...k.p,k.limit,...k.F,k.type,...k.C,k.radius,k.outer,k.inner,k.shadow,k.oid);
  const fieldN=116, size=2.25, max=20;
  const grid=new Uint16Array(fieldN*fieldN*max);
  // Avoid losing a lamp along the border of a cell.
@@ -288,6 +293,8 @@ class Renderer{
  async init(data,stage){
   const g=this.gl, rows=data.manifest.lights;
   this.gbuf=this.program('wGeom','wSurface');
+  this.water=this.program('wGeom','wWater');
+  this.sprays=this.program('wDroplet','wDropShade');
   this.sunpass=this.program('wGeom','wTiny');
   this.radiance=this.program('wScreen','wBeauty');
   this.final=this.program('wScreen','wPost');
@@ -295,6 +302,10 @@ class Renderer{
   const info=lightData(rows,this.tier);
   this.world=info;
   this.noiseTex=this.noise();
+  this.depthMap=this.tex(1120,1120,g.R8,g.RED,g.UNSIGNED_BYTE,data.wet,true);
+  const occlusion=data.manifest.occlusion;
+  this.bulbParams=[occlusion.size,occlusion.width,occlusion.scale,0];
+  this.bulbs=this.tex(occlusion.w,occlusion.h,g.R8,g.RED,g.UNSIGNED_BYTE,data.shadows);
   const floating=(w,buf)=>this.tex(w,buf.length/(w*4),g.RGBA32F,g.RGBA,g.FLOAT,buf);
   this.palette=floating(3,surfaceData(data.manifest.materials));
   this.lamps=floating(4,info.lighting);
@@ -310,7 +321,7 @@ class Renderer{
    }
   }
   this.check('map');
-  this.buffers=[g.createFramebuffer(),g.createFramebuffer()];
+  this.buffers=Array.from({length:4},()=>g.createFramebuffer());
   this.quad=g.createVertexArray();
   await this.shadows(stage);
   this.resize();
@@ -329,7 +340,7 @@ class Renderer{
  }
  drawWorld(p,cam){
    let g=this.gl,list=[],planes=this.clip(cam),tris=0;
-   for(const o of this.items)if((p!==this.sunpass||o.group!==11)&&this.visible(cam,planes,o)){
+   for(const o of this.items)if((p===this.water)===(o.group===11)&&this.visible(cam,planes,o)){
     o.sort=dot(cam.F,sub(o.center,cam.E))-.27*Math.hypot(...o.half);
     list.push(o)
    }
@@ -338,7 +349,8 @@ class Renderer{
     g.bindVertexArray(o.v);g.uniform3fv(p.u.lo,o.x);g.uniform3fv(p.u.span,o.s);
     g.drawElements(g.TRIANGLES,o.n,g.UNSIGNED_INT,0);tris+=o.n
    }
-   this.drawn=tris/3;
+   if(p===this.water)this.drawn+=tris/3;
+   else this.drawn=tris/3;
    g.bindVertexArray(null);
  }
  async shadows(stage){
@@ -377,60 +389,119 @@ class Renderer{
   this.w=this.canvas.width=w;this.h=this.canvas.height=h;
   for(const t of this.toResize)g.deleteTexture(t);
   g.activeTexture(g.TEXTURE0);
-  let c=()=>this.tex(w,h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE);
-  this.base=c();this.normals=c();
-  this.depth=this.tex(w,h,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT);
-  this.scene=this.tex(w,h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,null,true,true);
-  this.toResize=[this.base,this.normals,this.depth,this.scene];
-  g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[0]);
-  this.attach(g.COLOR_ATTACHMENT0,this.base);
-  this.attach(g.COLOR_ATTACHMENT1,this.normals);
-  this.attach(g.DEPTH_ATTACHMENT,this.depth);
-  g.drawBuffers([g.COLOR_ATTACHMENT0,g.COLOR_ATTACHMENT1]);this.framebuffer('surface');
-  g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[1]);this.attach(g.COLOR_ATTACHMENT0,this.scene);
-  g.drawBuffers([g.COLOR_ATTACHMENT0]);this.framebuffer('lighting');
+  const buffers=(w,h,first,mip)=>{
+   const c=()=>this.tex(w,h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE)
+   const base=c(),normals=c();
+   const depth=this.tex(w,h,g.DEPTH_COMPONENT24,g.DEPTH_COMPONENT,g.UNSIGNED_INT);
+   const scene=this.tex(w,h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,null,true,mip);
+   this.toResize.push(base,normals,depth,scene)
+   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[first]);
+   this.attach(g.COLOR_ATTACHMENT0,base);
+   this.attach(g.COLOR_ATTACHMENT1,normals);
+   this.attach(g.DEPTH_ATTACHMENT,depth);
+   g.drawBuffers([g.COLOR_ATTACHMENT0,g.COLOR_ATTACHMENT1]);this.framebuffer('surface');
+   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[first+1]);this.attach(g.COLOR_ATTACHMENT0,scene);
+   g.drawBuffers([g.COLOR_ATTACHMENT0]);this.framebuffer('lighting');
+   return {w,h,base,normals,depth,scene,first}
+  }
+  this.toResize=[]
+  this.opaque=buffers(w,h,0,true)
+  const half=this.compact?.31:.5;
+  this.mirror=buffers(Math.max(1,Math.round(w*half)),Math.max(1,Math.round(h*half)),2,false)
+  this.bed=this.tex(w,h,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,null,true)
+  this.toResize.push(this.bed)
+  this.lastMirror=null
   g.bindFramebuffer(g.FRAMEBUFFER,null);this.check('resolution')
+ }
+ planeAt(cam){
+  const planes=this.clip(cam);
+  let near=1e6,plane=null;
+  for(const q of this.items)if(q.group===11&&this.visible(cam,planes,q)){
+   const d=Math.hypot(...q.center.map((a,i)=>Math.max(0,Math.abs(a-cam.E[i])-q.half[i])));
+   if(d<near){near=d;plane=q.x[2]}
+  }
+  this.waterVisible=near<29;
+  return {near,plane}
+ }
+ drawLayer(cam,target,reflection,plane,withWater){
+   const g=this.gl,{w,h,first,base,normals,depth}=target;
+   let p=this.gbuf;
+   this.use(p,cam);
+   g.uniform1f(p.u.reflectedFloor,reflection?plane-.003:-100.);
+   g.viewport(0,0,w,h);
+   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[first]);
+   g.enable(g.DEPTH_TEST);g.clearColor(.019,.018,.028,0);
+   g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+   this.bind(p,0,'palette',this.palette);this.bind(p,1,'grain',this.noiseTex,true);
+   this.drawWorld(p,cam);
+   if(this.cast&&!reflection)this.cast.draw(this,cam);
+   if(withWater){
+    p=this.water;
+    this.use(p,cam);
+    this.bind(p,2,'bed',this.bed)
+    g.readBuffer(g.COLOR_ATTACHMENT0)
+    g.copyTexSubImage2D(g.TEXTURE_2D,0,0,0,0,0,w,h)
+    this.bind(p,0,'waterDepth',this.depthMap)
+    this.bind(p,1,'grain',this.noiseTex,true)
+    g.uniform2f(p.u.invRes,1/w,1/h)
+    const drops=this.tide.upload(g,p)
+    this.drawWorld(p,cam)
+    if(drops){
+     p=this.sprays;this.use(p,cam)
+     this.tide.upload(g,p)
+     g.uniform1f(p.u.height,h)
+     g.bindVertexArray(this.quad)
+     g.drawArrays(g.POINTS,0,drops*28)
+    }
+   }
+   g.disable(g.DEPTH_TEST);g.bindVertexArray(this.quad);
+   p=this.radiance;
+   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[first+1]);
+   this.use(p,cam);
+   for(const [n,k]of ['albedoTex','normalTex','zTex','lamps','shapes','tiles','shadows','bulbDepth'].entries()){
+    this.bind(p,n,k,[base,normals,depth,this.lamps,this.shapes,this.tiles,this.atlas,this.bulbs][n])
+   }
+   g.uniform4fv(p.u.bulbParams,this.bulbParams)
+   const s=this.world.sun;
+   g.uniform3fv(p.u.sunC,mul(s.rgb,s.power*.69));g.uniform3fv(p.u.sunF,s.direction);
+   g.uniform2f(p.u.invRes,1/w,1/h);g.uniform1f(p.u.atlasPx,1/this.atlasSize);
+   g.uniform1i(p.u.tier,reflection?1:this.tier);
+   g.uniform1f(p.u.torch,!reflection&&this.torch?1:0);g.uniform1f(p.u.strength,this.exposure);
+   g.drawArrays(g.TRIANGLES,0,3);
+   g.bindFramebuffer(g.FRAMEBUFFER,null);
  }
  draw(cam){
    const g=this.gl,w=this.w,h=this.h;
    const fx=cam.ortho?cam.radius:Math.tan((cam.fov||59)*rad*.5);
    cam.frustum=[fx*w/h,fx,cam.ortho?.15:.065,cam.ortho?361:333];
    this.lastCam=cam;
-   let p=this.gbuf;
-   this.use(p,cam);
-   g.viewport(0,0,w,h);
-   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[0]);
-   g.enable(g.DEPTH_TEST);g.clearColor(.019,.018,.028,0);
-   g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
-   this.bind(p,0,'palette',this.palette);this.bind(p,1,'grain',this.noiseTex,true);
-   this.drawWorld(p,cam);
-   if(this.cast)this.cast.draw(this,cam);
-   g.disable(g.DEPTH_TEST);g.bindVertexArray(this.quad);
-   p=this.radiance;
-   g.bindFramebuffer(g.FRAMEBUFFER,this.buffers[1]);
-   this.use(p,cam);
-   for(const [n,k]of ['albedoTex','normalTex','zTex','lamps','shapes','tiles','shadows'].entries()){
-    this.bind(p,n,k,[this.base,this.normals,this.depth,this.lamps,this.shapes,this.tiles,this.atlas][n])
-   }
-   const s=this.world.sun;
-   g.uniform3fv(p.u.sunC,mul(s.rgb,s.power*.69));g.uniform3fv(p.u.sunF,s.direction);
-   g.uniform2f(p.u.invRes,1/w,1/h);g.uniform1f(p.u.atlasPx,1/this.atlasSize);
-   g.uniform1i(p.u.tier,this.tier);
-   g.uniform1f(p.u.torch,this.torch?1:0);g.uniform1f(p.u.strength,this.exposure);
-   g.drawArrays(g.TRIANGLES,0,3);
-   g.bindFramebuffer(g.FRAMEBUFFER,null);
-   p=this.final;this.use(p,cam);
-   this.bind(p,1,'normalDepth',this.normals);
-   this.bind(p,2,'linearDepth',this.depth);
-   this.bind(p,3,'surface',this.base);
-   this.bind(p,0,'plate',this.scene);g.generateMipmap(g.TEXTURE_2D);
+   const {near,plane}=this.planeAt(cam)
+   const reflect=this.tier===2&&!cam.ortho&&plane!==null&&near<24&&cam.E[2]>plane+.02
+   if(reflect){
+    const signature=[...cam.E,...cam.F,plane,this.exposure].join(',')
+    const now=performance.now()
+    if(!this.lastMirror||this.lastMirror.plane!==plane||this.lastMirror.key!==signature&&now-this.lastMirror.at>(this.compact?55:19)){
+     const flip=v=>[v[0],v[1],-v[2]]
+     const mirrorCam={...cam,E:[cam.E[0],cam.E[1],2*plane-cam.E[2]],F:flip(cam.F),R:flip(cam.R),U:flip(cam.U)}
+     this.drawLayer(mirrorCam,this.mirror,true,plane,false)
+     this.lastMirror={at:now,key:signature,plane}
+    }
+   }else this.lastMirror=null
+   this.drawLayer(cam,this.opaque,false,plane,plane!==null)
+   let p=this.final;this.use(p,cam)
+   this.bind(p,4,'mirrorView',this.mirror.scene)
+   g.uniform1i(p.u.haveMirror,reflect?1:0);g.uniform1f(p.u.mirrorHeight,plane??-100)
+   this.bind(p,1,'normalDepth',this.opaque.normals);
+   this.bind(p,2,'linearDepth',this.opaque.depth);
+   this.bind(p,3,'surface',this.opaque.base);
+   this.bind(p,0,'plate',this.opaque.scene);g.generateMipmap(g.TEXTURE_2D);
    g.uniform2f(p.u.invRes,1/w,1/h);g.uniform1i(p.u.tier,this.tier);
    g.drawArrays(g.TRIANGLES,0,3);
    g.bindVertexArray(null)
  }
 }
 
-// All sounds are synthesized locally after an explicit action.
+// Shared splash recordings, procedural room response and local environmental effects.
 class Soundscape{
  constructor(){this.enabled=false;this.moved=0;this.active=false;this.next=0;this.side=1;this.seed=56767}
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
@@ -499,11 +570,20 @@ class Soundscape{
    this.air(vent,1790,.062);this.air(vent,276,.18);
    this.drips.push(vent)
   }
+  this.samples=this.clips.map(q=>{
+   const buf=c.createBuffer(1,q.pcm.length,q.rate),data=buf.getChannelData(0)
+   let peak=0
+   for(let i=0;i<q.pcm.length;i++)peak=Math.max(peak,Math.abs(q.pcm[i]))
+   const gain=Math.min(3.,25300/Math.max(peak,1))/32768
+   for(let i=0;i<q.pcm.length;i++)data[i]=q.pcm[i]*gain
+   return buf
+  })
+  this.sample=-1;this.splashes=0
   this.left=c.createStereoPanner();this.left.connect(this.mix);this.left.connect(this.space)
  }
- async toggle(){
-  if(!this.ctx)this.init();
-  this.enabled=!this.enabled;
+ async set(enabled){
+  if(!this.ctx&&enabled)this.init();
+  this.enabled=enabled;
   if(this.enabled)await this.ctx.resume();
   this.level();
   return this.enabled
@@ -524,7 +604,7 @@ class Soundscape{
  }
  step(iron,speed){
   let amp=clamp(.37+speed*.21,.48,1.3);
-  this.side=-this.side;this.left.pan.value=.135*this.side;
+  this.left.pan.value=.135*this.side;
   let v=1+this.random()*.09;
   this.air(this.left,iron?1510:2300,(iron?.18:.27)*amp,'bandpass',.157*v);
   this.air(this.left,iron?310:220,.52*amp,'lowpass',.213*v);
@@ -532,7 +612,23 @@ class Soundscape{
   if(iron){this.chime(this.left,326*v,302*v,.026*amp,.39,.01);this.chime(this.left,576*v,518*v,.018*amp,.30,.033)}
   else this.chime(this.left,152*v,77,.026*amp,.19,.055)
  }
- frame(cam,p,travel,dt){
+ foot(side,speed,depth,iron){
+  if(!this.enabled||!this.active||!this.ctx)return
+  this.side=side
+  if(!depth){this.step(iron,speed);return}
+  const c=this.ctx,src=c.createBufferSource(),pos=c.createStereoPanner()
+  let k=Math.floor(this.random()*3)
+  if(k>=this.sample&&this.sample>=0)k++
+  this.sample=k;src.buffer=this.samples[k];this.splashes++;
+  src.playbackRate.value=.91+this.random()*.13+.024*(speed-2.3)
+  pos.pan.value=.145*side;
+  const volume=clamp((.53+.082*speed)*(.78+depth*1.22),.34,.95);
+  const gain=this.gain(volume,pos)
+  src.connect(gain);pos.connect(this.mix);pos.connect(this.space);
+  src.onended=()=>{src.disconnect();gain.disconnect();pos.disconnect()}
+  src.start(c.currentTime)
+ }
+ frame(cam,p){
   if(!this.enabled||!this.active||!this.ctx)return;
   const c=this.ctx;
   this.xyz(c.listener,'position',p.camera().E);
@@ -543,15 +639,68 @@ class Soundscape{
    if(this.random()>.5)this.chime(source,base*1.2,base*1.88,.055,.16,.21);
    this.next=c.currentTime+1.7+this.random()*4.4
   }
-  if(!p.fly&&travel>0&&travel<2){
-   let speed=travel/Math.max(dt,.002);
-   this.moved+=travel;
-   if(this.moved>.605+.057*speed){
-    this.moved=0;
+ }
+}
+
+// Walked distance is measured after collision resolution. One event drives the
+// wave packet, droplets and matching foley, even when the sound is muted.
+class Footfalls{
+ constructor(wet,field,audio){
+  this.wet=wet;this.field=field;this.audio=audio;
+  this.pulses=[];this.params=new Float32Array(12*4);this.extra=new Float32Array(12*4)
+  this.time=0;this.side=1;this.total=0;this.count=0;this.silent=0;
+  this.reset()
+ }
+ reset(){this.moved=0;this.start=true;this.dry=null;this.idle=0}
+ index(x,y){return x>=0&&x<280&&y>=0&&y<280?Math.floor(x*4)*1120+Math.floor(y*4):-1}
+ depth(x,y){const i=this.index(x,y);return i>=0&&this.field[i]>-800?this.wet[i]*.01:0}
+ advance(p,ox,oy,dt){
+  this.time+=dt
+  const dx=(p.x-ox)*.9,dy=(p.y-oy)*.9,travel=Math.hypot(dx,dy);
+  if(p.fly||travel>1.5){this.reset();return}
+  if(travel<.00001){this.idle+=dt;if(this.idle>.42)this.reset();return}
+  this.idle=0
+  const speed=Math.min(5.3,travel/Math.max(dt,.001)),step=.60+.10*speed;
+  this.moved+=travel;
+  const depth=this.depth(p.x,p.y);
+  const fresh=depth>0&&this.dry===true;
+  this.dry=!(depth>0);
+  const threshold=this.start?.08:step;
+  if(this.moved<threshold&&!fresh)return
+  this.moved=fresh?0:this.moved-threshold;
+  this.start=false;this.side*=-1;this.total++;
+  if(!depth){
     const x=Math.abs(p.x-140.5),y=Math.abs(p.y-138.5);
-    this.step((Math.min(x,y)<4.6&&Math.max(x,y)>16&&Math.max(x,y)<37)||Math.abs(p.z)>.1,speed)
-   }
+    this.audio.foot(this.side,speed,0,(Math.min(x,y)<4.6&&Math.max(x,y)>16&&Math.max(x,y)<37)||Math.abs(p.z)>.1)
+    return
   }
+  const forward=.28,side=.11*this.side;
+  let x=p.x+(dx*forward+dy*side)/(.9*travel),y=p.y+(dy*forward-dx*side)/(.9*travel)
+  if(!this.depth(x,y)){x=p.x;y=p.y}
+  const z=this.field[this.index(x,y)]*.01+this.depth(x,y);
+  const power=clamp((.49+.20*speed)*(.76+depth*1.7),.32,1.6);
+  this.pulses.unshift({x:(y-138.5)*.9,y:(x-140.5)*.9,z,age0:this.time,power,dx:dy/travel,dy:dx/travel,side:this.side});
+  this.pulses.length=Math.min(this.pulses.length,12);
+  this.count++;
+  this.audio.foot(this.side,speed,depth,false)
+ }
+ upload(g,p){
+  const active=this.pulses.filter(q=>this.time-q.age0<=2.48);
+  this.pulses=active;
+  let drops=0
+  for(let i=0;i<active.length;i++){
+    const q=active[i],age=this.time-q.age0
+    this.params.set([q.x,q.y,age,q.power],i*4);
+    this.extra.set([q.z,q.dx,q.dy,q.side],i*4);
+    if(age<.55)drops++
+  }
+  if(active.length){
+   g.uniform4fv(p.u['impulse[0]'],this.params);
+   g.uniform4fv(p.u['stride[0]'],this.extra)
+  }
+  g.uniform1i(p.u.count,active.length);
+  g.uniform1f(p.u.now,this.time%2048);
+  return drops
  }
 }
 
@@ -712,6 +861,7 @@ class Explorer{
   events(this.canvas,'webglcontextrestored',()=>location.reload());
  }
  async boot(){
+  $('mouseLock').checked=false;
   const quality=$('quality');
   quality.value=quality.querySelector('option[selected]').value;
   const compact=this.touch||navigator.hardwareConcurrency<=4;
@@ -721,6 +871,11 @@ class Explorer{
   const data=await readHall();
   progress(16,'กำลังอ่านระดับพื้น');
   this.p=new Survey(data.field);
+  this.audio.clips=data.clips;
+  this.tide=this.r.tide=new Footfalls(data.wet,data.field,this.audio);
+  this.wantSound=true;
+  try{this.wantSound=localStorage.getItem('bio5:foley')!=='off'}catch{}
+  this.soundUI();
   this.maps=new Plans(this.p,n=>this.jump(n),(x,y)=>this.land(x,y));
   await nextPaint();
   await this.r.init(data,progress);
@@ -741,6 +896,7 @@ class Explorer{
   const args=new URLSearchParams(location.search),route=args.get('visit');
   const p=this.p;
   let scene=null;
+  if(route==='water')scene=[139.5,210.5,0,-77];
   if(route==='north')scene=[137.24,252.15,55,18];
   if(route==='south')scene=[140,33,180,9];
   if(args.has('x')&&args.has('y')){
@@ -808,13 +964,45 @@ class Explorer{
   setText('modeText',this.p.fly?'กล้องอิสระ':this.iso?'มุมสูง':'เดิน');
   $('torch').setAttribute('aria-pressed',String(!!this.r.torch));
   $('reticle').classList.toggle('iso',this.iso);
-  if(play)this.maps.mini()
+  if(play){this.maps.mini();this.waterUI()}
  }
- launch(useLock=true){
+ waterUI(){
+  const wet=this.tide.depth(this.p.x,this.p.y)>0&&!this.iso&&!this.p.fly
+  if(wet&&!this.inWater&&!this.seenWater&&!this.hidden&&this.p.pitch>-50){
+    this.seenWater=true
+    helpHint(this.touch?'แตะปุ่มหยดน้ำเพื่อก้มดูคลื่นขณะเดิน':'กด G เพื่อก้มดูคลื่นน้ำขณะเดิน · T เปิดหรือปิดเสียง',4800)
+  }
+  this.inWater=wet
+  const down=this.p.pitch<=-52;
+  if(this.lastDown!==down||this.lastWet!==wet){
+   show('lookDown',!this.p.fly&&!this.iso&&(wet||this.looking&&down))
+   $('lookDown').setAttribute('aria-pressed',String(down))
+   const action=down?'เงยหน้า':'ก้มดูคลื่นน้ำ'
+   $('lookDown').setAttribute('aria-label',action);$('lookDown').title=action+' (G)'
+   this.lastDown=down;this.lastWet=wet
+  }
+ }
+ dip(){
+  if(this.p.fly||this.iso)return
+  if(this.p.pitch<=-52){
+    this.tiltGoal=this.wasPitch??-8
+    this.looking=false
+  }else{
+    this.wasPitch=this.p.pitch
+    this.tiltGoal=-77
+    this.looking=true
+  }
+  if(this.reduced){this.p.pitch=this.tiltGoal;this.tiltGoal=null}
+  this.dirty=true;this.waterUI()
+ }
+ launch(activated=true){
   const first=this.returnMode==='cover';
   this.change('play');
-  if(first)helpHint((this.touch||!$('mouseLock').checked)?'เลื่อนวงกลมเพื่อเดิน · ลากภาพเพื่อมองรอบตัว':'WASD เดิน   ·   F บิน   ·   Tab แผนที่   ·   Esc พัก');
-  if(useLock)this.capture()
+  if(activated)this.enableSound();
+  else if(this.wantSound&&!this.audio.enabled){this.awaitAudio=true;this.soundUI()}
+  if(first&&this.inWater&&this.p.pitch<=-52&&!this.hidden){
+   helpHint(this.touch?'เลื่อนวงกลมเพื่อเดิน · แตะปุ่มหยดน้ำเพื่อเงยหน้า':'WASD เดินลุยน้ำ · G เงยหน้า · T เปิดหรือปิดเสียง',5700)
+  }else if(first&&!this.inWater)helpHint(this.touch?'เลื่อนวงกลมเพื่อเดิน · ลากภาพเพื่อมองรอบตัว':'WASD เดิน · ลากภาพหรือใช้ลูกศรมอง · Tab แผนที่')
  }
  capture(){
   if(this.touch||this.mode!=='play'||document.pointerLockElement||!$('mouseLock').checked)return;
@@ -833,12 +1021,12 @@ class Explorer{
   this.change(mode)
  }
  jump(i){
-  this.iso=false;this.p.go(i);this.hidden=false;this.launch();
+  this.tide.reset();this.tiltGoal=null;this.wasPitch=null;this.looking=false;this.iso=false;this.p.go(i);this.hidden=false;this.launch();
   message(views[i][4]+'  ·  '+Math.floor(this.p.x)+' / '+Math.floor(this.p.y),1700);
  }
  land(x,y){
   if(!this.p.land(x,y))return false;
-  this.iso=false;this.hidden=false;this.launch();
+  this.tide.reset();this.tiltGoal=null;this.wasPitch=null;this.looking=false;this.iso=false;this.hidden=false;this.launch();
   message(zone(x,y)+'  ·  '+Math.floor(x)+' / '+Math.floor(y),1500);
   return true
  }
@@ -846,7 +1034,7 @@ class Explorer{
   const p=this.p;
   if(kind==='fly'&&!p.fly)p.toggle();
   if(kind!=='fly'&&p.fly)p.toggle();
-  this.iso=kind==='iso';
+  this.iso=kind==='iso';this.tiltGoal=null;this.lastWet=null;
   if(this.iso){p.yaw=Math.round((p.yaw-45)/90)*90+45}
   this.hud();
   message(p.fly?(this.touch?'กล้องอิสระ · กดลูกศรเพื่อขึ้นและลง':'กล้องอิสระ · E ขึ้น  Q ลง  F ลงพื้น'):
@@ -863,16 +1051,27 @@ class Explorer{
    r.resize();this.slow=this.fast=0;this.dirty=true;
    if(announce)message('คุณภาพภาพ · '+$('quality').selectedOptions[0].textContent)
  }
- async toggleAudio(){
-   try{
-    const active=await this.audio.toggle();
-    $('audioPath').setAttribute('href',active?'#volume':'#mute');
-    $('audio').setAttribute('aria-pressed',String(active));
-    $('audio').setAttribute('aria-label',active?'ปิดเสียง':'เปิดเสียง');
-    $('audio').title=active?'ปิดเสียง':'เปิดเสียง';
-    if(this.mode==='play')message(active?'เปิดเสียงตามตำแหน่ง':'ปิดเสียง',1500)
-   }catch{$('audio').disabled=true;message('เบราว์เซอร์นี้ไม่รองรับเสียงตามตำแหน่ง')}
+ soundUI(){
+  const on=this.wantSound&&!this.awaitAudio;
+  $('audio').classList.toggle('pending',!!this.awaitAudio);
+  $('audioPath').setAttribute('href',on?'#volume':'#mute');
+  $('audio').setAttribute('aria-pressed',String(on));
+  $('audio').setAttribute('aria-label',on?'ปิดเสียง':'เปิดเสียง');
+  $('audio').title=on?'ปิดเสียง (T)':'เปิดเสียง (T)';
+  $('soundOn').checked=this.wantSound
  }
+ enableSound(){
+  if(this.wantSound&&(!this.audio.enabled||this.audio.ctx?.state!=='running'))this.requestSound(true,false)
+ }
+ async requestSound(on,persist){
+  this.awaitAudio=false;this.wantSound=on;this.soundUI();
+  if(persist)try{localStorage.setItem('bio5:foley',on?'on':'off')}catch{}
+  try{
+   await this.audio.set(on)
+   if(persist&&this.mode==='play')message(on?'เปิดเสียงตามตำแหน่ง':'ปิดเสียง',1500)
+  }catch{this.wantSound=false;this.audio.enabled=false;this.soundUI();message('เบราว์เซอร์นี้ไม่รองรับเสียงตามตำแหน่ง')}
+ }
+ toggleAudio(){return this.requestSound(this.awaitAudio||!this.wantSound,true)}
  key(e){
   let k=e.code;
   if(!this.ready||e.metaKey||e.altKey||e.ctrlKey&&!['ControlLeft','ControlRight'].includes(k))return;
@@ -898,11 +1097,12 @@ class Explorer{
   }
   if(k==='KeyB'&&this.cast){e.preventDefault();if(!e.repeat)this.panel('book');return}
   if(this.mode!=='play')return;
-  if(!['Space','KeyZ','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyF','KeyC','KeyL','KeyH','KeyR','KeyV','KeyP','KeyT','Tab','Escape','Home','ShiftLeft','ShiftRight','ControlLeft','ControlRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Minus','Equal'].includes(k))return;
+  if(!['Space','KeyZ','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyF','KeyG','KeyC','KeyL','KeyH','KeyR','KeyV','KeyP','KeyT','Tab','Escape','Home','ShiftLeft','ShiftRight','ControlLeft','ControlRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Minus','Equal'].includes(k))return;
   e.preventDefault();this.keys.add(k);if(e.repeat)return;
   switch(k){
    case 'Escape':this.panel('help');break;
    case 'KeyC':this.cycle();break;
+   case 'KeyG':this.dip();break;
    case 'KeyF':this.setCamera(this.p.fly?'walk':'fly');break;
    case 'KeyL':this.torch();break;
    case 'KeyH':this.hidden=!this.hidden;this.hud();break;
@@ -917,6 +1117,7 @@ class Explorer{
  }
  look(dx,dy){
   if(this.mode!=='play')return;
+  if(Math.abs(dy)>.02)this.tiltGoal=null;
   const speed=(this.touch?.20:.112)*this.scale;
   this.p.look(dx*speed,this.iso?0:-dy*speed);
   this.dirty=true
@@ -930,13 +1131,17 @@ class Explorer{
   this.clear();
   for(let [name,cb] of Object.entries({
    start:()=>this.launch(),resume:()=>this.launch(),audio:()=>this.toggleAudio(),openHelp:()=>this.panel('help'),menu:()=>this.panel('help'),
-   camMode:()=>this.cycle(),torch:()=>this.torch(),inspect:()=>this.cast?.nearby(this)
+   camMode:()=>this.cycle(),lookDown:()=>this.dip(),torch:()=>this.torch(),inspect:()=>this.cast?.nearby(this)
   }))on(name,cb);
   for(const id of ['location','openMap','mapToggle','toMap'])on(id,()=>this.panel('map'));
   for(const b of els('button.rosterBtn'))events(b,'click',()=>this.panel('book'));
   for(const b of els('.close,#dimmer'))events(b,'click',()=>this.dismiss());
   if(!document.fullscreenEnabled)show('fullscreen',false);
   on('fullscreen',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('fullscreen').disabled=true}});
+  events($('soundOn'),'change',e=>this.requestSound(e.target.checked,true));
+  for(const name of ['keydown','pointerdown'])events(window,name,e=>{
+   if(this.mode==='play'&&e.code!=='KeyT'&&!e.target.closest?.('#audio')&&e.isTrusted)this.enableSound()
+  },true)
   events($('quality'),'change',e=>this.quality(e.target.value));
   events($('brightness'),'input',e=>{this.r.exposure=.84*Number(e.target.value)/100;this.dirty=true});
   events($('sensitivity'),'input',e=>{this.scale=+e.target.value*.01});
@@ -951,7 +1156,7 @@ class Explorer{
    this.locked=document.pointerLockElement===this.canvas;
    this.canvas.classList.toggle('locked',this.locked);
    if(this.locked&&this.mode!=='play')document.exitPointerLock();
-   if(previous&&!this.locked&&this.mode==='play')this.panel('help');
+   if(previous&&!this.locked){$('mouseLock').checked=false;this.hud();if(this.mode==='play')this.panel('help')}
    this.drag=null;
   });
   events(document,'pointerlockerror',()=>this.dragTip());
@@ -963,7 +1168,7 @@ class Explorer{
    if(this.locked){if(this.cast?.near>=0)this.cast.nearby(this);return}
    if(e.pointerType==='touch'&&!this.touch){this.touch=true;document.body.classList.add('touch');this.hud()}
    const q=[e.clientX,e.clientY];this.contacts.set(e.pointerId,q);this.drag=[...q,performance.now(),...q];
-   v.setPointerCapture?.(e.pointerId)
+   if(e.pointerType==='touch')v.setPointerCapture?.(e.pointerId)
   });
   events(v,'pointermove',e=>{
    let before=this.contacts.get(e.pointerId);
@@ -979,8 +1184,9 @@ class Explorer{
     this.contacts.delete(e.pointerId);this.drag=null;
     if(!first||this.locked||e.type!=='pointerup'||performance.now()-first[2]>320||Math.hypot(e.clientX-first[0],e.clientY-first[1])>6)return;
     if(this.mode==='play'&&this.cast?.near>=0&&Math.hypot(e.clientX-innerWidth/2,e.clientY-innerHeight/2)<.24*innerHeight)this.cast.nearby(this);
-    else if(this.mode==='play'&&!this.touch)this.capture()
+    else if(this.mode==='play'&&!this.touch&&e.pointerType==='mouse'&&e.isTrusted&&$('mouseLock').checked)this.capture()
   };
+  events(v,'pointerleave',e=>{if(e.pointerType==='mouse')end(e)});
   for(const n of ['pointerup','pointercancel','lostpointercapture'])events(v,n,end);
   events(v,'wheel',e=>{e.preventDefault();this.zoom(clamp(e.deltaY*.0012,-.24,.24))},{passive:false});
   events(v,'contextmenu',e=>e.preventDefault());
@@ -1003,10 +1209,17 @@ class Explorer{
  advance(dt){
   const p=this.p,h=k=>this.keys.has(k)?1:0;
   let old=[p.x,p.y,p.eye,p.yaw,p.pitch];
+  if(h('ArrowUp')||h('ArrowDown'))this.tiltGoal=null;
+  if(this.tiltGoal!=null){
+   p.pitch+=(this.tiltGoal-p.pitch)*(1-Math.exp(-16*dt))
+   if(Math.abs(this.tiltGoal-p.pitch)<.08){p.pitch=this.tiltGoal;this.tiltGoal=null}
+  }
   p.look((h('ArrowRight')-h('ArrowLeft'))*dt*87,this.iso?0:(h('ArrowUp')-h('ArrowDown'))*dt*63);
   p.step(h('KeyW')-h('KeyS')+this.pad[0],h('KeyD')-h('KeyA')+this.pad[1],Math.max(h('Space'),h('KeyE'))-h('KeyQ')+this.lift,h('ShiftLeft')||h('ShiftRight'),h('KeyZ')||h('ControlLeft')||h('ControlRight'),dt);
   if(old[0]!==p.x||old[1]!==p.y||Math.abs(old[2]-p.eye)>1e-5||old[3]!==p.yaw||old[4]!==p.pitch)this.dirty=true;
-  this.audio.frame(this.camera(),p,Math.hypot(old[0]-p.x,old[1]-p.y)*.9,dt)
+  this.tide.advance(p,old[0],old[1],dt);this.waterUI();
+  if(this.tide.pulses.length||!this.reduced&&this.r.waterVisible&&performance.now()-(this.waterFrame||0)>34)this.dirty=true;
+  this.audio.frame(this.camera(),p)
  }
  timing(t,dt){
    this.frameCount++;this.sumTime+=Math.min(.3,dt);
@@ -1032,7 +1245,7 @@ class Explorer{
    }
    if(play&&(t-this.lastUpdate>67)){if(!this.hidden)this.maps.mini();this.lastUpdate=t}
    if(this.dirty||play&&$('showPerf').checked){
-    this.r.draw(this.camera());this.dirty=false;
+    this.r.draw(this.camera());this.waterFrame=t;this.dirty=false;
     if(play||view)this.timing(t,gap)
    }
    requestAnimationFrame(this.frame)
