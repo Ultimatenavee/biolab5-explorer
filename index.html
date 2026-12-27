@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1018">
 <meta name="description" content="เดินสำรวจแบบจำลอง Biolab 5 ใต้เมือง Lighthalzen เลือกมุมมองบุคคลที่หนึ่ง มุมสูง หรือกล้องอิสระได้ในเว็บ">
-<title>Biolab 5 · Tomb of Honor</title>
+<title>Biolab 5 · Tomb of Honor · ระยะที่ 2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='8' fill='%230c1018'/%3E%3Cpath d='M22 3L36 22 22 41 8 22Z M22 12L27 22 22 32 17 22Z' fill='none' stroke='%23dbbb85' stroke-width='2'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -87,6 +87,12 @@ body[data-mode=play] .round{background:#090e17bf}
 #pad span{position:absolute;border-radius:100%;height:46px;width:46px;left:34px;top:34px;background:#deb78590;border:1px solid #fbd9a1c7}
 #altitude{display:flex;flex-flow:column;gap:8px;position:absolute;right:max(22px,env(safe-area-inset-right));bottom:95px;touch-action:none}
 #fall .i{transform:rotate(180deg)}
+#pad .i{position:absolute;width:20%;height:20%;stroke-width:1.8;pointer-events:none;opacity:.83}
+#pad .i:nth-of-type(1){top:6%;left:40%}
+#pad .i:nth-of-type(2){top:40%;right:6%;transform:rotate(90deg)}
+#pad .i:nth-of-type(3){bottom:6%;left:40%;transform:rotate(180deg)}
+#pad .i:nth-of-type(4){top:40%;left:6%;transform:rotate(-90deg)}
+@media(min-width:761px){.manual #hint{left:49%;transform:translateX(-50%);max-width:45%}.manual #readout{bottom:188px}}
 #dimmer{position:absolute;inset:0;background:#04070e99;backdrop-filter:blur(7px);z-index:6}
 .panel,#error{position:absolute;z-index:7;top:50%;left:50%;transform:translate(-50%,-50%);width:min(94vw,590px);max-height:calc(100% - 46px);padding:clamp(20px,3.7vh,38px) clamp(22px,3vw,42px);border:1px solid #dcc59250;background:radial-gradient(ellipse at 25% 0%,#16202b95,transparent 55%),var(--panel);box-shadow:0 17px 120px #0007;border-radius:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#daba8261 transparent}
 .panel header{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}
@@ -102,6 +108,7 @@ body[data-mode=play] .round{background:#090e17bf}
 kbd{border:1px solid #dfbf8a3a;background:#e9cd9c0c;border-radius:3px;width:78px;line-height:26px;text-align:center;font:13px/26px var(--mono),var(--font);color:#e4c597}
 .touchHelp{font-size:13px;line-height:1.7;color:#ddd6cc;display:none}
 .touch .touchHelp{display:block}
+.touch label.desktopOnly{display:none}
 .options{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:7px;border-top:1px solid var(--line);padding-top:15px}
 .options label{font-size:14px;display:flex;justify-content:space-between;align-items:center;min-height:28px}
 select{background:#141f2b;border:1px solid var(--line);border-radius:3px;padding:3px 7px}
@@ -118,6 +125,14 @@ input[type=checkbox]{width:18px;height:18px}
 #stops button{justify-content:start;font-size:14px;height:clamp(28px,4.9vh,43px);border-radius:3px;padding:0 7px;gap:12px;color:#e4dccc}
 #stops button.focus,#stops button:hover{background:#e2ca9820;color:#ffe6ba}
 #stops b{font:14px var(--mono);color:var(--brass);padding:3px 6px;border:1px solid var(--line);border-radius:2px}
+.levelkey{position:absolute;left:4%;bottom:3%;display:flex;gap:7px;align-items:center;pointer-events:none;color:#cdc9c4;font-size:12px}
+.levelkey i{display:block;width:70px;height:4px;border-radius:2px;background:linear-gradient(90deg,#4194c5,#7cb9d1,#b9c5ca,#eec78f,#f78d55,#e05f50)}
+#pins{cursor:default}
+#pins.canLand{cursor:crosshair}
+.map-foot div{display:flex;gap:16px;flex-wrap:wrap}
+.map-foot #target{font-size:13px;color:var(--dim)}
+@media(min-width:761px){.plan{max-width:max(280px,calc(100dvh - 295px))}.atlas-main{grid-template-columns:minmax(0,1fr) clamp(242px,33%,280px);gap:2%}}
+@media(max-width:590px){.map-foot div{display:grid;gap:3px}.map-foot #target{font-size:12px}}
 .mapHint{font-size:14px;color:var(--dim);margin:0 0 11px 7px}
 .map-foot span{display:inline-flex;gap:.7em;align-items:center;color:var(--cold);font-size:14px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cold);box-shadow:0 0 8px #73e4cc9e}
@@ -218,9 +233,8 @@ input[type=checkbox]{width:18px;height:18px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #reticle.iso{width:14px;height:14px;transform:translate(-50%,-50%) rotate(45deg);border-radius:0;border:2px solid #acfff0;background:#13232666;box-shadow:0 0 0 2px #080d124f,0 0 13px #a4fbe580}
-
 </style>
-<script src="view.js" defer></script>
+<script src="view.js?v=37951e8f6f95" defer></script>
 </head>
 <body data-mode="cover">
 <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -253,7 +267,7 @@ input[type=checkbox]{width:18px;height:18px}
  <div id="cover">
   <div class="cover-brand"><svg viewBox="0 0 52 64"><use href="#mark"/></svg><div>BIOLAB <b>5</b><small>LIGHTHALZEN</small></div></div>
   <section class="title">
-   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> 5F</p>
+   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> PHASE 02</p>
    <h1 lang="en">Tomb <span>of</span><br>Honor</h1>
    <p class="lead">สำรวจห้องทดลองร้างใต้เมือง Lighthalzen</p>
    <div id="loading" aria-live="polite"><div><span id="loadTitle">กำลังเปิดแผนที่</span><span id="percent">0%</span></div><div class="bar"><div id="loadBar"></div></div></div>
@@ -276,7 +290,7 @@ input[type=checkbox]{width:18px;height:18px}
   <button id="menu" class="round" aria-label="พักและดูวิธีควบคุม" title="พักและดูวิธีควบคุม" hidden><svg class="i"><use href="#pause"/></svg></button>
  </div>
  <div id="heads" hidden>
-   <button id="location" title="เปิดแผนที่ (M)" aria-label="เปิดแผนที่">
+   <button id="location" title="เปิดแผนที่ (Tab)" aria-label="เปิดแผนที่">
     <canvas width="312" height="312" id="mini"></canvas>
     <span><span id="where">สะพานใต้</span><small id="coords"></small></span>
    </button>
@@ -284,7 +298,7 @@ input[type=checkbox]{width:18px;height:18px}
    <div class="strip">
     <button id="camMode" title="เปลี่ยนมุมมอง (C)"><svg class="i"><use href="#cam"/></svg><span id="modeText"></span></button>
     <button id="torch" title="ไฟฉาย (L)" aria-pressed="false" aria-label="ไฟฉาย"><svg class="i"><use href="#light"/></svg></button>
-    <button id="mapToggle" title="แผนที่ (M)" aria-label="แผนที่"><svg class="i"><use href="#atlas"/></svg></button>
+    <button id="mapToggle" title="แผนที่ (Tab)" aria-label="แผนที่"><svg class="i"><use href="#atlas"/></svg></button>
     <button class="rosterBtn" hidden title="สมุดบันทึก (B)" aria-label="สมุดบันทึก"><svg class="i"><use href="#book"/></svg></button>
    </div>
    <div id="readout" hidden></div>
@@ -293,7 +307,7 @@ input[type=checkbox]{width:18px;height:18px}
    <button id="inspect" hidden></button>
  </div>
  <div id="mobile" hidden>
-  <div id="pad" aria-label="เลื่อนเพื่อเดิน"><span></span></div>
+  <div id="pad" aria-label="เลื่อนเพื่อเดิน"><span></span><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg></div>
   <div id="altitude" hidden>
    <button class="round" id="rise" aria-label="ขึ้น"><svg class="i"><use href="#up"/></svg></button>
    <button class="round" id="fall" aria-label="ลง"><svg class="i"><use href="#up"/></svg></button>
@@ -304,11 +318,11 @@ input[type=checkbox]{width:18px;height:18px}
   <header><div><small>FIELD MANUAL <b>·</b> 05</small><h2 id="helpTitle">วิธีควบคุม</h2></div><button class="round close" aria-label="ปิดวิธีควบคุม"><svg class="i"><use href="#close"/></svg></button></header>
   <div id="manual">
    <div class="keys">
-    <div><kbd>W A S D</kbd>เดิน <span>Shift เร็วขึ้น</span></div>
+    <div><kbd>W A S D</kbd>เดิน <span>Shift เร็วขึ้น · Z ช้าลง</span></div>
     <div><kbd>เมาส์</kbd>มองรอบตัว <span>หรือลากภาพ</span></div>
     <div><kbd>C</kbd>สลับมุมมอง <span>ล้อเมาส์ซูมมุมสูง</span></div>
     <div><kbd>F</kbd>บิน / ลงพื้น <span>E ขึ้น · Q ลง</span></div>
-    <div><kbd>M</kbd>แผนที่ <span>กด 1–0 เพื่อย้ายจุด</span></div>
+    <div><kbd>Tab</kbd>แผนที่ <span>1–0 ย้ายจุด · M แผนที่ย่อ</span></div>
     <div><kbd>L</kbd>ไฟฉาย <span>H ซ่อนแถบข้อมูล</span></div>
     <div id="bookKey" hidden><kbd>B</kbd>สมุดบันทึก <span>กด R เมื่อตัวละครอยู่ใกล้</span></div>
     <div><kbd>Esc</kbd>พัก <span>Home กลับสะพานใต้</span></div>
@@ -318,19 +332,20 @@ input[type=checkbox]{width:18px;height:18px}
     <label>คุณภาพภาพ<select id="quality"><option value="auto">อัตโนมัติ</option><option value="0">ประหยัด</option><option value="1">สมดุล</option><option value="2" selected>ละเอียด</option></select></label>
     <label>ความสว่าง<input id="brightness" type="range" min="50" max="165" value="100" aria-label="ความสว่าง"></label>
     <label>ความไวเมาส์<input id="sensitivity" type="range" min="40" max="240" value="100" aria-label="ความไวเมาส์"></label>
+    <label class="desktopOnly">ล็อกเมาส์<input type="checkbox" id="mouseLock" checked></label>
     <label>แสดง FPS<input type="checkbox" id="showPerf"></label>
    </div>
-   <p class="note">แบบจำลองเพื่อการสำรวจ · ฉบับทดลอง<br>พื้นที่รอบนอกและงานแสงอยู่ระหว่างพัฒนา</p>
+   <p class="note">แบบจำลองระยะที่ 2 · จุดเดินและระดับพื้นตรงกับรุ่น Unreal Engine<br>เลือกพื้นบนแผนที่เพื่อย้ายไปตรวจจุดอื่น</p>
   </div>
   <footer><button class="secondary" id="toMap"><svg class="i"><use href="#atlas"/></svg> แผนที่</button><button id="resume" class="primary">กลับไปสำรวจ</button></footer>
  </section>
  <section class="panel" id="atlasPanel" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>
   <header><div><small>LIGHTHALZEN <b>·</b> 5F</small><h2 id="mapTitle">แผนที่ชั้น 5</h2></div><button class="round close" aria-label="ปิดแผนที่"><svg class="i"><use href="#close"/></svg></button></header>
   <div class="atlas-main">
-   <div class="plan"><canvas width="1120" height="1120" id="fullMap" aria-label="แผนที่แสดงตำแหน่งทางเดินและจุดหมาย"></canvas><div id="pins"></div></div>
-   <div><p class="mapHint">เลือกจุดเพื่อย้ายไปสำรวจ</p><div id="stops"></div></div>
+   <div class="plan"><canvas width="1120" height="1120" id="fullMap" aria-label="แผนที่แสดงตำแหน่งทางเดินและจุดหมาย"></canvas><div id="pins"></div><div class="levelkey"><span>ต่ำ</span><i></i><span>สูง</span></div></div>
+   <div><p class="mapHint">เลือกจุดสำรวจ</p><div id="stops"></div></div>
   </div>
-  <footer class="map-foot"><span><i class="dot"></i>คุณอยู่ที่นี่</span><button class="secondary close">ย้อนกลับ</button></footer>
+  <footer class="map-foot"><div><span><i class="dot"></i>คุณอยู่ที่นี่</span><span id="target">เลือกพื้นที่สีบนแผนที่เพื่อย้ายจุด</span></div><button class="secondary close">ย้อนกลับ</button></footer>
  </section>
  <section class="panel" id="logbook" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
   <header><div><small>FIELD NOTES <b>·</b> 13</small><h2 id="bookTitle">สมุดบันทึก</h2></div><button class="round close" aria-label="ปิดสมุดบันทึก"><svg class="i"><use href="#close"/></svg></button></header>
