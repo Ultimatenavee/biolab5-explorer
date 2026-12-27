@@ -4,7 +4,9 @@
 
 แบบจำลองสามมิติของชั้น 5 ใต้เมือง Lighthalzen สำหรับเดินชมสภาพแวดล้อมในเบราว์เซอร์ ทางเดินและระดับพื้นอิงการสำรวจแผนที่ งานสถาปัตยกรรม เครื่องจักร ซาก วัสดุ และแสงสร้างขึ้นใหม่ใน Blender
 
-**ระยะที่ 3** เพิ่มหม้อไอน้ำแตก เฟือง คานหัก และเศษซากที่โถงกลาง เก็บรายละเอียดชุดเครื่องมือ ขวดตัวอย่าง เปลพับ กรงตาข่าย และแท่นรำลึกตามปีกต่าง ๆ ปรับแสง เงา และภาพสะท้อนบนผิวน้ำ ใช้ระดับพื้นและขอบเขตการเดินจากระยะที่ 1 รุ่นนี้เน้นการสำรวจฉาก ยังไม่มีมอนสเตอร์
+**ระยะที่ 4** เพิ่มมอนสเตอร์ 13 อาชีพ รวม 19 ตัว พร้อมคู่มือหมุนดูโมเดลสามมิติและแผนที่เลือกจุดชม ตัวละครมีท่าหายใจอยู่กับที่ ใช้สัดส่วนหัวใหญ่แบบสไปรต์และออกแบบทรงผม เสื้อผ้า และอาวุธแต่ละอาชีพใน Blender จุดชมจัดวางสำหรับเดินสำรวจ จำนวนตัวต่ออาชีพอิงข้อมูลนำทางของแผนที่ ไม่มีระบบต่อสู้ในรุ่นนี้
+
+[Guillotine Cross](https://ultimatenavee.github.io/biolab5-explorer/?monster=1) · [Arch Bishop](https://ultimatenavee.github.io/biolab5-explorer/?monster=2) · [Warlock](https://ultimatenavee.github.io/biolab5-explorer/?monster=3) · [Ranger](https://ultimatenavee.github.io/biolab5-explorer/?monster=4) · [Mechanic](https://ultimatenavee.github.io/biolab5-explorer/?monster=5) · [Rune Knight](https://ultimatenavee.github.io/biolab5-explorer/?monster=6) · [Royal Guard](https://ultimatenavee.github.io/biolab5-explorer/?monster=7) · [Geneticist](https://ultimatenavee.github.io/biolab5-explorer/?monster=8) · [Sorcerer](https://ultimatenavee.github.io/biolab5-explorer/?monster=9) · [Sura](https://ultimatenavee.github.io/biolab5-explorer/?monster=10) · [Shadow Chaser](https://ultimatenavee.github.io/biolab5-explorer/?monster=11) · [Maestro](https://ultimatenavee.github.io/biolab5-explorer/?monster=12) · [Wanderer](https://ultimatenavee.github.io/biolab5-explorer/?monster=13)
 
 [ลองเดินย่ำน้ำ](https://ultimatenavee.github.io/biolab5-explorer/?visit=water) เริ่มโดยก้มมองผิวน้ำ กด **W** เดินแล้วปล่อยเพื่อดูวงคลื่นที่ค่อย ๆ จาง กด **G** เพื่อเงยหน้าหรือก้มดูน้ำอีกครั้ง เสียงเริ่มเมื่อมีการกดปุ่มหรือแตะหน้าจอ หากเคยปิดเสียงไว้ให้กด **T**
 
@@ -18,6 +20,9 @@
 
 | ปุ่ม | การใช้งาน |
 |---|---|
+| J · R | เปิดคู่มือมอนสเตอร์ หรือเลือกดูอาชีพใกล้ตัว |
+| N · Shift + N | ไปอาชีพถัดไปหรือย้อนกลับ |
+| B | ซ่อนหรือแสดงมอนสเตอร์ทั้งชั้น |
 | W A S D · Shift · Z | เดิน วิ่ง และเดินช้า |
 | ลากภาพ · ลูกศร | หมุนมุมมอง |
 | G | ก้มดูคลื่นน้ำหรือเงยหน้า |
@@ -35,7 +40,7 @@
 
 ## ไฟล์เว็บ
 
-ใช้เบราว์เซอร์ที่รองรับ WebGL 2 และ DecompressionStream เสิร์ฟไฟล์ในโฟลเดอร์นี้เป็นเว็บไซต์แบบสแตติก โดยวาง index.html ไว้ที่รากของเว็บ ไฟล์ .b5z เป็นข้อมูลไบนารีที่บีบอัดภายในแอป ไม่ต้องตั้ง Content-Encoding เป็น gzip บนเซิร์ฟเวอร์
+ใช้เบราว์เซอร์ที่รองรับ WebGL 2 และ DecompressionStream เสิร์ฟ index.html, view.js, hall.b5z และ cast.b5z ในโฟลเดอร์นี้เป็นเว็บไซต์แบบสแตติก โดยวาง index.html ไว้ที่รากของเว็บ ไฟล์ .b5z เป็นข้อมูลไบนารีที่บีบอัดภายในแอป ไม่ต้องตั้ง Content-Encoding เป็น gzip บนเซิร์ฟเวอร์
 
 ไม่มีบริการภายนอก สคริปต์ติดตาม คุกกี้ หรือการส่งข้อมูลตำแหน่งผู้ชมออกจากหน้าเว็บ
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1018">
 <meta name="description" content="เดินสำรวจแบบจำลอง Biolab 5 ใต้เมือง Lighthalzen เลือกมุมมองบุคคลที่หนึ่ง มุมสูง หรือกล้องอิสระได้ในเว็บ">
-<title>Biolab 5 · Tomb of Honor · ระยะที่ 3</title>
+<title>Biolab 5 · Tomb of Honor · ระยะที่ 4</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='8' fill='%230c1018'/%3E%3Cpath d='M22 3L36 22 22 41 8 22Z M22 12L27 22 22 32 17 22Z' fill='none' stroke='%23dbbb85' stroke-width='2'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -20,8 +20,8 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:.65em;a
 button:disabled{opacity:.42;pointer-events:none}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cold);outline-offset:4px}
 #world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-#world:not(.locked){cursor:grab}
-#world:not(.locked):active{cursor:grabbing}
+#world{cursor:grab}
+#world:active{cursor:grabbing}
 #cover{pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,9,15,.95) 0%,rgba(6,10,16,.70) 25%,rgba(7,10,15,.18) 54%,transparent 75%),linear-gradient(0deg,rgba(5,8,14,.98),rgba(5,8,14,0) 27%)}
 #cover button,.choices{pointer-events:auto}
 .cover-brand{position:absolute;top:max(var(--gap),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left));display:flex;gap:14px;align-items:center;font:500 22px/1 var(--roman);letter-spacing:.16em}
@@ -80,12 +80,11 @@ body[data-mode=play] .round{background:#090e17bf}
 #lookDown[aria-pressed=true]{background:#256b633d}
 @media(max-width:420px){.strip:has(#lookDown:not([hidden])) #modeText{display:none}}
 @media(max-width:340px){.strip:has(#lookDown:not([hidden])) button{min-width:36px;padding:0 7px}}
-#hint,#notice,#readout,#inspect{position:absolute;background:#090f18df;border:1px solid var(--line);border-radius:4px;padding:10px 17px;font:14px/1.5 var(--font);text-shadow:0 2px 3px #05070d;transition:opacity .24s}
+#hint,#notice,#readout{position:absolute;background:#090f18df;border:1px solid var(--line);border-radius:4px;padding:10px 17px;font:14px/1.5 var(--font);text-shadow:0 2px 3px #05070d;transition:opacity .24s}
 #hint,#readout{left:max(23px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));color:#ddd7cd}
 #hint:empty,#notice:empty{display:none}
-#notice,#inspect{left:50%;transform:translateX(-50%);text-align:center}
+#notice{left:50%;transform:translateX(-50%);text-align:center}
 #notice{top:13%;color:var(--paper);max-width:72%;width:max-content}
-#inspect{bottom:18%;color:var(--cold);max-width:74%}
 #readout{bottom:94px;font:12px var(--mono);color:#abd9cd}
 #pad{position:absolute;left:max(30px,env(safe-area-inset-left));bottom:max(38px,env(safe-area-inset-bottom));background:#101a22a8;border:1px solid #ffeac64d;border-radius:100%;width:116px;height:116px;touch-action:none}
 #pad:before,#pad:after{content:"";position:absolute;left:12%;right:12%;top:50%;height:1px;background:#f1d5ac33}
@@ -144,12 +143,6 @@ input[type=checkbox]{width:18px;height:18px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cold);box-shadow:0 0 8px #73e4cc9e}
 #error{user-select:text}
 #error p{overflow-wrap:anywhere}
-#logbook{width:min(92vw,740px)}
-#names{padding-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#names button{display:flex;gap:13px;align-items:center;text-align:left;justify-content:start;border:1px solid var(--line);border-radius:3px;background:#0c1521;padding:10px 16px}
-#names button:hover{background:#182330}
-#names span{font:14px var(--mono);color:var(--brass)}
-#names small{display:block;color:var(--dim)}
 @media (max-width:760px){
  .title{left:6vw}
  .cover-brand{font-size:18px;gap:9px}
@@ -185,7 +178,6 @@ input[type=checkbox]{width:18px;height:18px}
  #hint{max-width:76%;font-size:12px;bottom:28%;left:50%;transform:translateX(-50%);width:max-content;text-align:center}
  #readout{bottom:auto;top:28%;left:13px}
  #notice{font-size:13px;top:21%}
- #inspect{bottom:34%;font-size:13px}
  .strip{right:max(15px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom))}
  .strip button{font-size:13px;padding:0 9px}
  #pad{left:max(22px,env(safe-area-inset-left));bottom:max(27px,env(safe-area-inset-bottom));width:102px;height:102px}
@@ -232,15 +224,155 @@ input[type=checkbox]{width:18px;height:18px}
  #stops button{min-height:29px}
  #mini{width:80px}
  #notice{font-size:12px;top:22%;padding:7px 12px}
- #inspect{bottom:25%}
 }
 @media (max-width:590px) and (max-height:620px){
  .cover-brand svg{height:32px}.micro{display:none}.title{bottom:16%}.lead{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #reticle.iso{width:14px;height:14px;transform:translate(-50%,-50%) rotate(45deg);border-radius:0;border:2px solid #acfff0;background:#13232666;box-shadow:0 0 0 2px #080d124f,0 0 13px #a4fbe580}
+
+/* Phase 4 field guide and exploration. */
+.lead{text-wrap:balance}
+#actorLoad{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));background:#151620ec;padding:9px 16px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--brass);white-space:nowrap}
+#actorLoad:disabled{opacity:.92}
+body[data-mode=book] #actorLoad{display:none}
+#encounter{position:absolute;left:50%;top:max(25px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:stretch;border:1px solid var(--line);border-radius:5px;background:linear-gradient(105deg,#080f17ea,#10151ce8);box-shadow:0 5px 22px #02060b35;backdrop-filter:blur(7px)}
+#encounter:before{content:"";height:1px;position:absolute;top:-1px;left:16%;right:16%;background:linear-gradient(90deg,transparent,var(--affinity),transparent)}
+#encounter button{padding:8px 11px;color:var(--brass)}
+#encounter button:hover{background-color:#dccfbd13}
+#inspect{display:grid;gap:3px;line-height:1.3;min-width:194px;text-align:center}
+#nearName{font:19px var(--roman);color:var(--paper)}
+#inspect small{display:flex;gap:9px;align-items:center;justify-content:center;font-size:12px;color:#dbd7cb}
+#inspect i{width:2px;height:2px;background:#efdfbd90;transform:rotate(45deg)}
+#nearIndex{font:11px var(--mono);color:var(--brass)}
+#nearType{color:var(--affinity)}
+#prevActor svg{transform:rotate(-90deg)}
+#nextActor svg{transform:rotate(90deg)}
+#heads:has(#encounter:not([hidden])) #notice{top:max(104px,15%)}
+#heads:has(#encounter:not([hidden])) #reticle{opacity:.34}
+#pins button.actorPin{border:0;background:transparent;width:21px;height:21px;box-shadow:none;color:var(--affinity);z-index:2}
+#pins button.actorPin .i{background:#060d1a;box-shadow:0 0 0 1px #0c0a11bf;border-radius:100%;width:100%;height:100%;padding:1px}
+#pins button.actorPin:hover,#pins button.actorPin:focus{color:white;box-shadow:0 0 0 1px var(--affinity)}
+.map-foot .rosterBtn{color:var(--brass);font-size:14px;padding:0 14px}
+#logbook{width:min(92vw,884px);padding:clamp(17px,3vh,29px) clamp(18px,3vw,35px) 15px;background:radial-gradient(ellipse at 75% 40%,#1b232ef5,#090f17f8 68%);border-color:#ad986e70;overflow-x:hidden}
+#logbook header{gap:20px;padding-bottom:min(15px,2vh)}
+#logbook h2{font-size:24px}
+#castSwitch{margin-left:auto;font-size:14px;color:var(--brass);gap:8px;padding:8px 5px}
+#castSwitch svg{height:24px;width:20px}
+#castSwitch[aria-pressed=true]{color:var(--cold)}
+#folios{display:grid;grid-template-columns:clamp(190px,26vw,270px) 1fr;gap:clamp(12px,2vw,26px);margin-top:17px;height:clamp(395px,min(64vh,690px),704px)}
+#names{display:flex;flex-direction:column;gap:2px;overflow:auto;scrollbar-width:thin;scrollbar-color:#7f7452 transparent;padding-right:6px;overscroll-behavior:contain}
+#names button{flex:1 0 33px;justify-content:start;gap:15px;position:relative;color:#dcdbd2;border-bottom:1px solid #cfbe9616;text-align:left;font:16px/1.1 var(--roman);padding:0 15px 0 13px;white-space:nowrap}
+#names button span:first-child{font:12px var(--mono);color:var(--dim)}
+#names button i{width:6px;height:6px;background:var(--affinity);transform:rotate(45deg);margin-left:auto;opacity:.75}
+#names button[aria-pressed=true],#names button:hover{color:#fff1d8;background:#d4b58610}
+#names button[aria-pressed=true]{background:linear-gradient(90deg,#c7985933,#c7985907);box-shadow:inset 2px 0 var(--brass)}
+#names button[aria-pressed=true] span:first-child{color:var(--brass)}
+#names button[aria-pressed=true] i{opacity:1;box-shadow:0 0 8px color-mix(in srgb,var(--affinity) 60%,transparent)}
+#folio{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);background:#090e16a8}
+#plate{flex:1;min-height:186px;isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 53%,#3a414b6b,#0c121c 71%)}
+#halo{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 88%,#02040494,transparent 25%),radial-gradient(closest-side at 50% 60%,color-mix(in srgb,var(--affinity) 12%,transparent),transparent)}
+#halo:before,#halo:after{content:"";position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);height:76%;aspect-ratio:1;border-radius:50%;border:1px solid #f1d8a618}
+#halo:after{height:80%;border:1px dashed #ddc08424}
+#portrait{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#portrait:active{cursor:grabbing}
+#restore,#zoom button{background:#0c141ddb;border:1px solid var(--line);height:34px;min-width:35px;font:17px var(--mono);color:#efe5cf}
+#restore{font-size:12px;position:absolute;top:12px;right:12px;padding:0 8px}
+#tabNo{position:absolute;top:20px;left:18px;letter-spacing:.14em;color:var(--brass);font:12px var(--mono);pointer-events:none}
+#zoom{display:grid;position:absolute;right:12px;bottom:13px;gap:4px}
+#restore:hover,#zoom button:hover{border-color:#e1c48e99}
+#volumeStatus:not(:disabled){padding:10px 12px;background:#0c141de8;border:1px solid var(--line);border-radius:4px}
+#volumeStatus:disabled{opacity:1}
+#volumeStatus{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:var(--brass);font-size:14px}
+.paper{padding:14px 18px 18px;border-top:1px solid var(--line);background:#0a1017e3}
+.titleBlock{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#role{font:26px/1.25 var(--roman);margin:0}
+#affinity{font-size:14px;color:var(--affinity)}
+#affinity:before{content:"";width:6px;height:6px;background:currentColor;transform:rotate(45deg);display:inline-block;vertical-align:2px;margin-right:9px}
+#landing{min-width:0;flex:1;cursor:pointer;font-size:14px;min-height:43px;padding-left:12px}
+#jumpRole{min-height:43px;font-size:15px;padding-inline:17px;gap:15px}
+#logbook footer{border-top:none;padding-top:13px;font-size:13px;color:var(--dim)}
+@media(max-width:1000px){
+ #encounter{top:max(86px,12%)}
+ #heads:has(#encounter:not([hidden])) #notice{top:26%}
+ #folio .choices{display:flex}
+ #names button{font-size:15px;gap:10px;padding-inline:10px}
+}
+@media(min-width:761px) and (max-height:810px){
+ #helpPanel{padding:17px 30px;max-height:calc(100% - 16px)}
+ #helpPanel .keys{gap:2px;margin:9px 0;font-size:14px}
+ #helpPanel kbd{line-height:23px}
+ #helpPanel header{padding-bottom:10px}
+ #helpPanel .note{margin:9px 0}
+ #helpPanel .options{padding-top:9px;row-gap:4px}
+ #helpPanel footer{padding-top:11px}
+}
+@media(max-width:760px){
+ #logbook{width:96vw;max-width:544px;padding:15px 13px 12px}
+ #logbook header{gap:9px;padding:0 2px 10px}
+ #logbook header small{font-size:8px}
+ #logbook h2{font-size:20px;margin:2px 0}
+ #castSwitch{font-size:12px;gap:4px;padding-inline:0}
+ #castSwitch svg{width:16px}
+ #folios{grid-template-columns:minmax(0,1fr);grid-template-rows:46px minmax(276px,1fr);height:clamp(344px,calc(100dvh - 193px),713px);margin-top:10px;gap:12px}
+ #names{flex-flow:row;padding-right:0;scrollbar-width:thin;gap:4px}
+ #names button{font-size:15px;flex:0 0 auto;padding:0 10px;gap:8px}
+ #names button i{display:none}
+ #names button[aria-pressed=true]{box-shadow:inset 0 -2px var(--brass)}
+ #role{font-size:23px}
+ #affinity,#landing{font-size:13px}
+ #landing{padding-left:7px}
+ #jumpRole{padding-inline:11px;font-size:14px;gap:9px}
+ #jumpRole .i{width:19px}
+ #logbook footer{font-size:12px;gap:8px}
+ #logbook .choices{gap:6px}
+ .paper{padding:11px}
+ .titleBlock{margin-bottom:10px}
+ #pins button.actorPin{width:17px;height:17px}
+ .map-foot .rosterBtn{padding:0 6px;font-size:12px;gap:4px}
+ .map-foot .rosterBtn .i{width:15px}
+ .map-foot #target{font-size:11px}
+ #nearName{font-size:17px}
+ #encounter button{padding:7px 9px}
+ #inspect{min-width:171px}
+ #inspect small{gap:7px}
+ #heads:has(#encounter:not([hidden])) #hint{display:none}
+}
+@media(max-width:590px){
+ #encounter{top:auto;left:auto;right:max(15px,env(safe-area-inset-right));transform:none;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 59px)}
+ #nearName{font-size:16px}
+ #inspect{min-width:153px}
+ #encounter button{padding:6px}
+ #inspect small{font-size:11.5px;gap:5px}
+ #actorLoad{top:21%;bottom:auto}
+}
+@media(max-width:375px){
+ #logbook footer{font-size:11px}
+ #castSwitch svg{display:none}
+ #castSwitch{max-width:85px}
+ #role{font-size:21px}
+ #encounter{right:9px}
+ #inspect{min-width:131px}
+ #encounter button{padding:6px 4px}
+ #nearName{font-size:14px}
+ .strip button{padding:0 6px;min-width:34px}
+ #pad{left:10px;width:93px;height:93px}
+ #pad span{left:22px;top:22px}
+ .strip{right:9px}
+}
+@media(max-height:570px) and (min-width:591px){
+ #encounter{top:8px}
+ #logbook{max-width:820px}
+ #folios{display:grid;grid-template-columns:185px 1fr;grid-template-rows:1fr;height:302px}
+ #names{flex-direction:column}
+ #names button{flex-basis:36px}
+ #folio .paper{padding:7px 10px}
+ #role{font-size:19px}
+ .titleBlock{margin-bottom:6px}
+ #landing,#jumpRole{min-height:33px}
+}
 </style>
-<script src="view.js?v=e2a4e9f04f23" defer></script>
+<script src="view.js?v=66f717aa4aca" defer></script>
 </head>
 <body data-mode="cover">
 <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
@@ -274,9 +406,9 @@ input[type=checkbox]{width:18px;height:18px}
  <div id="cover">
   <div class="cover-brand"><svg viewBox="0 0 52 64"><use href="#mark"/></svg><div>BIOLAB <b>5</b><small>LIGHTHALZEN</small></div></div>
   <section class="title">
-   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> PHASE 03</p>
+   <p class="micro"><i></i> NIGHTMARE BIOLABS <em>✦</em> PHASE 04</p>
    <h1 lang="en">Tomb <span>of</span><br>Honor</h1>
-   <p class="lead">สำรวจห้องทดลองร้างใต้เมือง Lighthalzen</p>
+   <p class="lead">สำรวจห้องทดลองใต้เมือง Lighthalzen และมอนสเตอร์ 13 อาชีพ</p>
    <div id="loading" aria-live="polite"><div><span id="loadTitle">กำลังเปิดแผนที่</span><span id="percent">0%</span></div><div class="bar"><div id="loadBar"></div></div></div>
    <div class="choices" id="entry" hidden>
     <button class="primary" id="start">เริ่มสำรวจ <svg class="i"><use href="#arrow"/></svg></button>
@@ -286,7 +418,7 @@ input[type=checkbox]{width:18px;height:18px}
   <div class="cover-bottom">
    <div class="cover-notes">
     <button id="openHelp"><svg class="i"><use href="#help"/></svg> วิธีควบคุม</button>
-    <button class="rosterBtn" hidden><svg class="i"><use href="#book"/></svg> สมุดบันทึก</button>
+    <button class="rosterBtn" hidden><svg class="i"><use href="#book"/></svg> คู่มือมอนสเตอร์</button>
    </div>
    <div class="plate"><span>01</span><div>สะพานใต้<small>SOUTH BRIDGE</small></div></div>
   </div>
@@ -307,12 +439,16 @@ input[type=checkbox]{width:18px;height:18px}
     <button id="lookDown" hidden title="มองผิวน้ำ (G)" aria-pressed="false" aria-label="ก้มดูคลื่นน้ำ"><svg class="i"><use href="#dip"/></svg></button>
     <button id="torch" title="ไฟฉาย (L)" aria-pressed="false" aria-label="ไฟฉาย"><svg class="i"><use href="#light"/></svg></button>
     <button id="mapToggle" title="แผนที่ (Tab)" aria-label="แผนที่"><svg class="i"><use href="#atlas"/></svg></button>
-    <button class="rosterBtn" hidden title="สมุดบันทึก (B)" aria-label="สมุดบันทึก"><svg class="i"><use href="#book"/></svg></button>
+    <button class="rosterBtn" hidden title="คู่มือมอนสเตอร์ (J)" aria-label="คู่มือมอนสเตอร์"><svg class="i"><use href="#book"/></svg></button>
    </div>
    <div id="readout" hidden></div>
    <div id="hint"></div>
    <div id="notice" role="status"></div>
-   <button id="inspect" hidden></button>
+   <div id="encounter" hidden>
+    <button id="prevActor" aria-label="ไปยังอาชีพก่อนหน้า" title="อาชีพก่อนหน้า (Shift + N)"><svg class="i"><use href="#up"/></svg></button>
+    <button id="inspect" aria-label="เปิดคู่มือมอนสเตอร์ใกล้ตัว"><span id="nearName"></span><small><span id="nearIndex"></span><i></i><span id="nearType"></span><i></i><span id="nearDist"></span></small></button>
+    <button id="nextActor" aria-label="ไปยังอาชีพถัดไป" title="อาชีพถัดไป (N)"><svg class="i"><use href="#up"/></svg></button>
+   </div>
  </div>
  <div id="mobile" hidden>
   <div id="pad" aria-label="เลื่อนเพื่อเดิน"><span></span><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg><svg class="i"><use href="#up"/></svg></div>
@@ -334,7 +470,8 @@ input[type=checkbox]{width:18px;height:18px}
     <div><kbd>L</kbd>ไฟฉาย <span>H ซ่อนแถบข้อมูล</span></div>
     <div><kbd>G</kbd>ก้มดูคลื่นน้ำ <span>กดซ้ำเพื่อเงยหน้า</span></div>
     <div><kbd>T</kbd>เปิดหรือปิดเสียง <span>จดจำในเบราว์เซอร์นี้</span></div>
-    <div id="bookKey" hidden><kbd>B</kbd>สมุดบันทึก <span>กด R เมื่อตัวละครอยู่ใกล้</span></div>
+    <div><kbd>J</kbd>คู่มือมอนสเตอร์ <span>R ดูอาชีพใกล้ตัว</span></div>
+    <div><kbd>N</kbd>อาชีพถัดไป <span>Shift + N ย้อนกลับ</span></div>
     <div><kbd>Esc</kbd>พัก <span>Home กลับสะพานใต้</span></div>
    </div>
    <p class="touchHelp">ลากวงกลมด้านซ้ายเพื่อเดิน ลากภาพด้านขวาเพื่อมองรอบตัว แตะกล้องเพื่อสลับมุมมอง</p>
@@ -343,10 +480,10 @@ input[type=checkbox]{width:18px;height:18px}
         <label>คุณภาพภาพ<select id="quality"><option value="auto">อัตโนมัติ</option><option value="0">ประหยัด</option><option value="1">สมดุล</option><option value="2" selected>ละเอียด</option></select></label>
     <label>ความสว่าง<input id="brightness" type="range" min="50" max="165" value="100" aria-label="ความสว่าง"></label>
     <label>ความไวเมาส์<input id="sensitivity" type="range" min="40" max="240" value="100" aria-label="ความไวเมาส์"></label>
-    <label class="desktopOnly">ล็อกเมาส์เมื่อคลิกฉาก<input type="checkbox" id="mouseLock" autocomplete="off"></label>
+    <label>แสดงมอนสเตอร์ (B)<input type="checkbox" id="visibleActors" checked></label>
     <label>แสดง FPS<input type="checkbox" id="showPerf"></label>
    </div>
-   <p class="note">แบบจำลองระยะที่ 3 · จุดเดินและระดับพื้นตรงกับรุ่น Unreal Engine<br>กด 6 ไปที่ร่องน้ำเหนือ แล้วกด G และเดินเพื่อดูระลอกน้ำ</p>
+   <p class="note">แบบจำลองระยะที่ 4 · จุดเดินและระดับพื้นตรงกับรุ่น Unreal Engine<br>กด N ไปยังจุดพบมอนสเตอร์ หรือกด 6 แล้วกด G เพื่อดูคลื่นน้ำ</p>
   </div>
   <footer><button class="secondary" id="toMap"><svg class="i"><use href="#atlas"/></svg> แผนที่</button><button id="resume" class="primary">กลับไปสำรวจ</button></footer>
  </section>
@@ -356,13 +493,32 @@ input[type=checkbox]{width:18px;height:18px}
    <div class="plan"><canvas width="1120" height="1120" id="fullMap" aria-label="แผนที่แสดงตำแหน่งทางเดินและจุดหมาย"></canvas><div id="pins"></div><div class="levelkey"><span>ต่ำ</span><i></i><span>สูง</span></div></div>
    <div><p class="mapHint">เลือกจุดสำรวจ</p><div id="stops"></div></div>
   </div>
-  <footer class="map-foot"><div><span><i class="dot"></i>คุณอยู่ที่นี่</span><span id="target">เลือกพื้นที่สีบนแผนที่เพื่อย้ายจุด</span></div><button class="secondary close">ย้อนกลับ</button></footer>
+  <footer class="map-foot"><button class="secondary rosterBtn" hidden><svg class="i"><use href="#book"/></svg>มอนสเตอร์</button><div><span><i class="dot"></i>คุณอยู่ที่นี่</span><span id="target">เลือกพื้นที่สีบนแผนที่เพื่อย้ายจุด</span></div><button class="secondary close">ย้อนกลับ</button></footer>
  </section>
  <section class="panel" id="logbook" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
-  <header><div><small>FIELD NOTES <b>·</b> 13</small><h2 id="bookTitle">สมุดบันทึก</h2></div><button class="round close" aria-label="ปิดสมุดบันทึก"><svg class="i"><use href="#close"/></svg></button></header>
-  <div id="names"></div><p class="note">เลือกชื่อเพื่อหมุนดูแบบจำลอง 360°</p>
+  <header><div><small>FIELD NOTES <b>·</b> BIOLAB 5</small><h2 id="bookTitle">คู่มือมอนสเตอร์</h2></div>
+   <button id="castSwitch" aria-pressed="true" title="แสดงหรือซ่อนมอนสเตอร์ในฉาก (B)"><svg class="i"><use href="#mark"/></svg><span id="castSwitchText">ซ่อนมอนสเตอร์</span></button>
+   <button class="round close" aria-label="ปิดคู่มือมอนสเตอร์"><svg class="i"><use href="#close"/></svg></button>
+  </header>
+  <div id="folios">
+   <div id="names" role="group" aria-label="เลือกอาชีพ"></div>
+   <article id="folio">
+    <div id="plate">
+     <div id="halo"></div><canvas id="portrait" aria-label="แบบจำลองสามมิติ ลากเพื่อหมุน"></canvas>
+     <span id="tabNo"></span><button id="restore" aria-label="คืนมุมตั้งต้น" title="คืนมุมตั้งต้น">360°</button>
+     <button id="volumeStatus" disabled></button>
+     <div id="zoom"><button id="closer" aria-label="ขยายแบบจำลอง">+</button><button id="farther" aria-label="ย่อแบบจำลอง">−</button></div>
+    </div>
+    <div class="paper">
+     <div class="titleBlock"><h3 id="role"></h3><span id="affinity"></span></div>
+     <div class="choices"><select id="landing" aria-label="จุดพบมอนสเตอร์"></select>
+     <button class="primary" id="jumpRole">ไปยังจุดนี้ <svg class="i"><use href="#arrow"/></svg></button></div>
+    </div>
+   </article>
+  </div>
+  <footer><span>ลากเพื่อหมุน · กด + หรือ − เพื่อซูม</span><span>แบบจำลองอาชีพตีความใหม่</span></footer>
  </section>
- <section id="specimen" hidden></section>
+ <button id="actorLoad" hidden></button>
  <section id="error" role="alert" hidden><strong>เปิดฉากสามมิติไม่สำเร็จ</strong><p id="errorText"></p><button class="secondary" id="retry">โหลดใหม่</button></section>
 </main>
 <noscript>ต้องเปิด JavaScript เพื่อสำรวจฉากสามมิติ</noscript>
