@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,"><meta name="description" content="หมุนดูโมเดล Ranger 4.12 รอบตัว ซูมดูใบหน้า แล้วเทียบกับภาพจาก Blender"><title>Ranger 4.12  ·  Biolab 5</title><link rel="stylesheet" href="studio.css"></head>
+<body>
+<header><div class="brand"><svg width="30" height="34" viewBox="0 0 30 34" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M2 31 26 3 20 4 25 8 26 3M7 4C20 5 25 14 27 24L7 4Zm0 0C3 14 8 21 27 24M3 25v5h5"/></svg> BIOLAB <b>5</b></div>
+<button class="link" id="show" aria-haspopup="dialog">ดูภาพ 8 มุม <span>↗</span></button></header>
+<main>
+<section id="space" aria-label="มุมมอง Ranger">
+<div class="identity"><div class="accent">CECIL DAMON　 /　 4.12</div><h1>Ranger</h1></div>
+<div class="modes"><button id="mode3" aria-pressed="true">หมุน 3D</button><button id="mode2" aria-pressed="false">ภาพ Blender</button></div>
+<canvas tabindex="0" aria-label="ลากเพื่อหมุน ใช้ปุ่มลูกศรหมุนหรือก้มเงย กดบวกหรือลบเพื่อซูม" id="scene"></canvas>
+<img id="still" src="views/face_27.webp" alt="ภาพเรนเดอร์จาก Blender" draggable="false">
+<div id="message" role="status">กำลังเปิดโมเดล 3D</div>
+<div class="tools"><button id="plus" aria-label="ซูมเข้า">+</button><button id="minus" aria-label="ซูมออก">−</button><button id="home" title="คืนมุมเริ่มต้น" aria-label="คืนมุมเริ่มต้น">↺</button></div>
+<div class="indicator"><output id="deg">27°</output><div id="hint">ลากเพื่อหมุน · เลื่อนล้อเพื่อซูม</div></div>
+</section>
+<aside>
+<div class="row" id="lens"><button data-view="head" aria-pressed="true">ศีรษะ</button><button data-view="eyes">ใบหน้า</button><button data-view="body">เต็มตัว</button></div>
+<div class="angles" role="group" aria-label="เลือกมุม"></div>
+<div class="controls"><button id="left" aria-label="หมุนซ้าย">←</button><input id="turn" type="range" min="0" max="359" value="27" step="1" aria-label="มุมรอบตัว"><button id="right" aria-label="หมุนขวา">→</button></div>
+</aside>
+</main>
+<footer><span id="info">พรีวิว 3D ใช้แสงและวัสดุสำหรับเว็บ เลือกภาพ Blender เพื่อตรวจสีต้นฉบับ</span><a id="viewLink" href="#head-27">ลิงก์มุมนี้ ↗</a></footer>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="title"><h2 id="sheetTitle">Ranger　/　8 มุม</h2><button id="close" aria-label="ปิด">×</button></div><div class="grid"><button data-pick="0" aria-label="ดูมุม 0 องศา"><img alt="Ranger ด้านหน้า" loading="lazy" src="views/face_0.webp"><span>0°</span></button>
+<button data-pick="45" aria-label="ดูมุม 45 องศา"><img alt="Ranger เฉียงซ้าย" loading="lazy" src="views/face_45.webp"><span>45°</span></button>
+<button data-pick="90" aria-label="ดูมุม 90 องศา"><img alt="Ranger ด้านกิ๊บ" loading="lazy" src="views/face_90.webp"><span>90°</span></button>
+<button data-pick="135" aria-label="ดูมุม 135 องศา"><img alt="Ranger เฉียงหลัง" loading="lazy" src="views/face_135.webp"><span>135°</span></button>
+<button data-pick="180" aria-label="ดูมุม 180 องศา"><img alt="Ranger ด้านหลัง" loading="lazy" src="views/face_180.webp"><span>180°</span></button>
+<button data-pick="225" aria-label="ดูมุม 225 องศา"><img alt="Ranger เฉียงหลัง" loading="lazy" src="views/face_225.webp"><span>225°</span></button>
+<button data-pick="270" aria-label="ดูมุม 270 องศา"><img alt="Ranger ด้านข้าง" loading="lazy" src="views/face_270.webp"><span>270°</span></button>
+<button data-pick="315" aria-label="ดูมุม 315 องศา"><img alt="Ranger เฉียงขวา" loading="lazy" src="views/face_315.webp"><span>315°</span></button></div><p>เลือกมุมเพื่อดูในโหมดปัจจุบัน</p></dialog>
+<script src="studio.js"></script></body></html>
